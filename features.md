@@ -27,6 +27,7 @@
 15. `hs prune [-n|--dry-run] [--json]` — 清理 registry 中 pid 已不存活的沉积登记（默认命令不删记录）✅ — HTTP-SERVER-CL006
 16. 参数面加固 — 写 / 破坏性命令遇未知 flag 或多余位置参数 → **exit 2 且不执行副作用**（`hs prune --bogus` 不删、`hs <dir> --prot 8080` 不起服务）；`-h/--help`·`-v/--version` 任意位置识别；裸 `hs` 打印用法 exit 2（不再静默起服务）✅ — HTTP-SERVER-CL007
 17. `hs prune` 汇总行 — 末尾输出「已删 N / 保留 N」（`--json` 增 `kept`，additive）✅ — HTTP-SERVER-CL007
+18. `hs start --inject-svc-state` — 开启后在每次 HTML 响应中注入 `BOARD_SVC_STATE` 服务状态块（§2-17a；默认关）✅ — HTTP-SERVER-CL009
 
 ## 书签系统
 
@@ -94,10 +95,11 @@
 17. 同端口多记录选择口径 — `Registry.find(port=)` 按「存活优先 + 最近 `started_at`」选条，`hs status` / `hs kill` 与 `hs list` 结论一致；访问记账（`touch` + 60s 刷盘）只写存活实例记录 ✅ — HTTP-SERVER-CL006
 18. status/list 不误导 — 陈旧记录显式 `Status:  stale-record`；端口被他人占用 = `Port:  occupied by PID <n>（非本记录）`、空闲 = `Port:  free`，不再出现「❌ stopped + Port: in use」矛盾组合；`--json` 增 `record_status` / `occupants` / `stale_count`（additive）✅ — HTTP-SERVER-CL006
 19. 参数面 fail-closed — 写 / 破坏性命令（start / kill / kill-all / prune / web 写子命令 / mcp / dashboard / bookmark 写子命令 / set）遇未知 flag → stderr 报错 + exit 2，**不执行任何副作用**；写命令 + `--json` 出 `{"success": false, "error": "unrecognized arguments: ..."}` 信封；`list`/`status`/`history`/`config`/`search` 等只读命令保持告警放行 ✅ — HTTP-SERVER-CL007
+20. SVC_STATE 注入（`--inject-svc-state`）— HTML 响应在 `</body>` 前注入 `<script id="BOARD_SVC_STATE" type="application/json">` 运行时块（version/release_date/pid/port/started_at/uptime_s/rss_kb/cpu_pct + fingerprint）；只在响应层注入不写盘、`file://` 直开无块；注入响应忽略 Range（200 全量 + `no-store`）；开关持久化到 registry，幂等命中未注入服务时显式告警 ✅ — HTTP-SERVER-CL009
 
 ## 数据持久化
 
-1. `registry.json` — 运行中服务注册（port/path/pid/domain/daemon/started_at/last_access_at/index_page）✅
+1. `registry.json` — 运行中服务注册（port/path/pid/domain/daemon/started_at/last_access_at/index_page/inject_svc_state）✅
 2. `history.json` — 历史记录（started_at/ended_at/memory_mb）✅
 3. `config.json` — 默认配置（port/domain）✅
 4. `bookmarks.json` — 书签持久化 ✅
@@ -144,7 +146,7 @@
 
 ## 测试
 
-1. 21 个测试模块，691 个测试用例（691 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
+1. 22 个测试模块，711 个测试用例（711 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
 2. `conftest.py` — autouse 数据隔离 + monkeypatch 路径注入 ✅
 3. 集成测试模式 — mock `_COMMANDS` / `ensure_storage`，set `sys.argv`，catch `SystemExit` ✅
 

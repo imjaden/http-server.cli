@@ -127,6 +127,7 @@ hs kill-all                 # Kill all
 | `hs /path/snapshots/*.html [-o]` | Path glob → most recent file |
 | `hs start [path] [-o] [-d] [-f] [-i <file>] [-p <port>]` | Full form of `hs .` |
 | `hs . -p 8099 [-o]` | Pin the port (1024-65535; exits 1 if busy — no auto-drift). A just-released port (TIME_WAIT residual) is reusable immediately |
+| `hs start <dir> --inject-svc-state` | Also inject a runtime `BOARD_SVC_STATE` JSON block into every HTML response (service-status channel, §2-17a; off by default) |
 
 ### View
 

@@ -146,7 +146,7 @@ class ServerManager:
     def start(self, path: Optional[str] = None, open_browser: bool = False,
               daemon: bool = False, foreground: bool = False, json: bool = False,
               url_only: bool = False, index_page: Optional[str] = None,
-              port: Optional[int] = None) -> Optional[bool]:
+              port: Optional[int] = None, inject_svc_state: bool = False) -> Optional[bool]:
         """
         启动 HTTP 服务。
 
@@ -184,7 +184,8 @@ class ServerManager:
                 # 另一实例已就绪且仍持锁（--daemon tail / foreground）⇒ 只读幂等快径，rc=0
                 return self._start_locked(abs_path, index_page, open_browser, daemon,
                                           foreground, json, url_only, port,
-                                          idempotent_only=True)
+                                          idempotent_only=True,
+                                          inject_svc_state=inject_svc_state)
             else:
                 # 超时/重试仍被占：先做 `-p` 纯语法校验（用法错误优先于「正在启动」，F-1③）
                 if port is not None and (port < 1024 or port > 65535):
@@ -201,7 +202,8 @@ class ServerManager:
 
         try:
             return self._start_locked(abs_path, index_page, open_browser, daemon,
-                                      foreground, json, url_only, port)
+                                      foreground, json, url_only, port,
+                                      inject_svc_state=inject_svc_state)
         finally:
             release_start_lock(lockfile)
 
@@ -274,7 +276,7 @@ class ServerManager:
 
     def _start_locked(self, abs_path: str, index_page, open_browser: bool, daemon: bool,
                       foreground: bool, json: bool, url_only: bool, port,
-                      idempotent_only: bool = False):
+                      idempotent_only: bool = False, inject_svc_state: bool = False):
         """临界区主体（CL005 D3.5）：持锁执行 —— 幂等判定 / -p 校验 / 启动 / 登记 / 信息块 /
         daemon tail / foreground 长阻塞；`finally` 由 `start()` 负责释放锁。
 
@@ -325,6 +327,10 @@ class ServerManager:
                 if requested_port is not None and requested_port != port:
                     print(f'ℹ️ 已运行在 {port}（-p {requested_port} 未生效；如需换端口请先 hs kill {port}）',
                           file=sys.stderr)
+                # CL009：注入开关随 runner 启动参数固化，幂等命中时不改运行态 ⇒ 显式告警防假成功
+                if inject_svc_state and not entry.get('inject_svc_state', False):
+                    print(f'ℹ️ --inject-svc-state 未生效：{port} 上的服务以未注入模式运行，'
+                          f'如需启用请先 hs kill {port} 再重启', file=sys.stderr)
                 started_at = entry.get('started_at', '-')
                 duration = format_duration(started_at)
                 stats = get_process_stats(entry.get('pid'))
@@ -446,9 +452,13 @@ class ServerManager:
         runner_path = os.path.join(SCRIPT_DIR, 'runner.py')
         try:
             index = index_page or 'index.html'
+            runner_args = [sys.executable, runner_path, str(port), abs_path,
+                           '--bind', domain, '--index', index]
+            if inject_svc_state:
+                runner_args.append('--inject-svc-state')
             with open(log_path, 'w') as log_f:
                 proc = subprocess.Popen(
-                    [sys.executable, runner_path, str(port), abs_path, '--bind', domain, '--index', index],
+                    runner_args,
                     cwd=abs_path,
                     stdout=log_f,
                     stderr=subprocess.STDOUT,
@@ -499,6 +509,7 @@ class ServerManager:
                 port=port, path=abs_path, pid=proc.pid,
                 domain=domain, daemon=daemon, foreground=foreground,
                 started_at=started_at, index_page=index,
+                inject_svc_state=inject_svc_state,
             )
 
             # ── 写入历史记录 ──

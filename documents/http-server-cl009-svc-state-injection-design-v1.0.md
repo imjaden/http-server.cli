@@ -1,0 +1,109 @@
+---
+topic: SVC_STATE 注入钩子
+type: design
+version: 1.0
+date: 2026-11-28
+author: ops
+project: http-server.cli
+tracking: HTTP-SERVER-CL009
+source: hermes-manager/documents/handoff/handoff-http-server-svc-state-injection-20261108.md
+---
+
+# HTTP-SERVER-CL009 · SVC_STATE 注入钩子设计（v1.0）
+
+## 一、需求来源与边界
+
+hermes-manager 转交件（2026-11-08）要求：托管 `web/` 的 http-server runner 在 **http 模式每次 HTML 响应**时注入
+`<script id="BOARD_SVC_STATE" type="application/json">{…}</script>`，供 1acl Task 板「服务状态」tab 消费
+（`skills-governance/cli-args-reference.md` §2-17a）。
+
+边界（对应转交件 §4）：
+- 不改 hermes-manager 仓；本仓只提供注入通道。
+- 不改 §2-17 文档三件套形态；不把运行时数值写进任何入库文件。
+- 消费方（把 `sections.service` 改为渲染该块）属对方仓另一笔。
+
+## 二、决策记录（用户 2026-11-28「全采推荐」）
+
+| 编号 | 决策 | 结论 |
+|:--|:--|:--|
+| A1 | 开关落位 | `hs start --inject-svc-state`（per-service，registry 持久化，**默认关**） |
+| A2 | 注入范围 | 首版全量：served dir 下所有 `.html` / `.htm` 响应；`--inject-scope` 留作后续扩展 |
+| A3 | fingerprint 口径 | `sha256("version|port|pid")[:16]`（换代即变，不含 started_at） |
+| A4 | 与 Range 的交互 | 注入响应**忽略 Range**，一律 200 全量 + `Cache-Control: no-store` |
+| B1 | 版本 | 功能新增 → **1.6.0**，四同步（__init__ / CHANGELOG / spec.yaml / features.md） |
+| B2 | 闭环 | HTTP-SERVER-CL009 |
+| B3 | 端到端验收 | 本仓起服务只读托管对方目录做 H1/H2 实测，验完 kill；对方渲染改动另行处理 |
+
+## 三、实现
+
+### 3.1 模块划分
+
+| 文件 | 变更 |
+|:--|:--|
+| `src/http_server_cli/svc_state.py`（新增） | schema 构造 / 渲染 / 注入 / ps 采样，纯函数可单测 |
+| `src/http_server_cli/handler.py` | `send_head` 命中 `.html` + 开关时改走 `_send_injected_html`；修 `index_pages` 兼容性缺陷 |
+| `src/http_server_cli/runner.py` | 新增 `--inject-svc-state`，把 `inject_svc_state` + `svc_started_at` 传给 `create_handler` |
+| `src/http_server_cli/server.py` | `start()` / `_start_locked()` 透传开关 → Popen 参数 + registry 字段；幂等命中显式告警 |
+| `src/http_server_cli/registry.py` | 条目新增 `inject_svc_state`（旧条目缺键按 false） |
+| `src/http_server_cli/cli.py` | `hs start` 参数面新增 `--inject-svc-state` |
+| `tests/test_svc_state.py`（新增） | 20 用例：H1~H4 + schema / 转义 / 幂等 / Range / registry / CLI 透传 |
+
+### 3.2 schema（`SCHEMA_VERSION = 1`）
+
+```json
+{ "mode": "live",
+  "generated_at": "2026-11-28T18:55:01",
+  "running": { "version": "1.6.0", "release_date": "2026-11-28",
+               "pid": 12345, "port": 8083, "started_at": "2026-11-28T18:55:00",
+               "uptime_s": 1, "rss_kb": 21004, "cpu_pct": 0.0 },
+  "fingerprint": "9f1c…(16 hex)" }
+```
+
+- `version` / `release_date` 取包常量 `__version__` / `__release_date__`（单一真源）。
+- `rss_kb` / `cpu_pct` 每次响应实时采（`ps -p <pid> -o pcpu=,rss=`，零外部依赖）；采样失败置 `null`，**键位不缺失**。
+- 新增键需升 `SCHEMA_VERSION`（转交件 §2.3 约束）。
+
+### 3.3 注入规则
+
+1. 命中条件：`inject_svc_state` 开 且 响应文件后缀 `.html` / `.htm`。
+2. 位置：最后一个 `</body>` 之前；无 `</body>` 则追加尾部。
+3. 幂等：body 已含 `BOARD_SVC_STATE` 则不重复注入（保证「含且仅含一个」）。
+4. 转义：JSON 内 `</` → `<\/`；块整体 `ensure_ascii=True`（纯 ASCII ⇒ 与页面 charset 无关）。
+5. 只在响应层改写：内存流返回，**不写盘** ⇒ `file://` 直开同名文件无块（H3）。
+6. 注入响应：`Content-Length` 重算、保留 `Last-Modified`、加 `no-store`、忽略 `Range`（A4）。
+7. 未命中（非 HTML / 开关关）完全走旧路径，Range 206 语义不变（H4）。
+
+### 3.4 开关生命周期
+
+- 开启只在启动时生效（runner 进程参数固化）；registry 记 `inject_svc_state` 供 `hs list` 面追溯与重启保留。
+- **幂等命中**（同目录已运行）时不改运行态：若请求开注入而登记为关，stderr 打印
+  「`--inject-svc-state` 未生效：<port> 上的服务以未注入模式运行，如需启用请先 `hs kill <port>` 再重启」。
+
+## 四、验收判据映射
+
+| 转交件判据 | 本仓落点 |
+|:--|:--|
+| H1 含且仅含一个块 | `test_h1_h2_single_parseable_block_with_runtime_pid`、`test_directory_request_injects_index` |
+| H2 JSON 可解析 + `mode=live` + pid 一致 | 同上（`running.pid == os.getpid()`，`running.port == 实际监听端口`） |
+| H3 `file://` 直开无块 | `test_h3_disk_file_never_contains_block`（请求前后磁盘字节完全相同） |
+| H4 未启用仍 200、交互不受影响 | `test_h4_disabled_serves_original_page`、`test_range_still_works_when_disabled` |
+| 附加 | `</` 转义 / 注入幂等 / 非 HTML 不注入 / 注入响应忽略 Range / registry + CLI 透传 |
+
+全量：`711 passed`（691 基线 + 20 新增）。
+
+## 五、附带修复（本批暴露）
+
+`send_head` 目录分支直接读 `self.index_pages` —— 该属性由 Python **3.12** 的 stdlib 引入，本仓 `requires-python >= 3.7`、
+生产 venv 为 3.11，`GET /任何目录/` 会抛 `AttributeError`。改为按「实例 `index_page` + `('index.html','index.htm')`」自拼候选列表，
+由 `test_directory_request_injects_index` 固化。**这是既有缺陷，非本批引入**，但因 H1 的目录请求验收路径必经该分支，随批修复。
+
+## 六、已知边界（不在本批）
+
+- `--inject-scope` 前缀收窄未实现（A2：首版全量；如后续只需 `1acl/` 注入再加，约 20 行）。
+- 每请求一次 `ps`（约 2–3ms，实测 20 用例端到端 4.17s 无压力）；若后续高频访问可加 100ms 级内存缓存。
+- `hs status --json` 暂未回显 `inject_svc_state`（registry 有字段，可后续 additive 暴露）。
+
+## 七、回退
+
+- 关闭注入：不带 `--inject-svc-state` 重启服务即可；或 `hs kill <port>` 后按旧参数重启。
+- 代码回退：`git revert <CL009 提交>`（新模块为独立文件，handler 侧仅一个分支 + 一个方法，回退无残留）。

@@ -169,7 +169,8 @@ class Registry:
 
     def add(self, port: int, path: str, pid: int, domain: Optional[str] = None,
             started_at: Optional[str] = None, daemon: bool = False,
-            foreground: bool = False, index_page: Optional[str] = None) -> None:
+            foreground: bool = False, index_page: Optional[str] = None,
+            inject_svc_state: bool = False) -> None:
         """添加新条目"""
         from http_server_cli.utils import timestamp as _ts
         self._data['servers'].append({
@@ -182,6 +183,8 @@ class Registry:
             'started_at': started_at or _ts(),
             'last_access_at': started_at or _ts(),
             'index_page': index_page or 'index.html',
+            # CL009：SVC_STATE 注入开关（重启保留；默认关 ⇒ 旧条目读不到键时按 False）
+            'inject_svc_state': bool(inject_svc_state),
         })
         self.save()
 

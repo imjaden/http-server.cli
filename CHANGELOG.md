@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.0 (2026-11-28)
+
+### Added
+- **SVC_STATE 注入钩子（HTTP-SERVER-CL009）** — 对接 hermes-manager `skills-governance/cli-args-reference.md` §2-17a：`hs start --inject-svc-state` 开启后，runner 在**每次 HTML 响应**中于 `</body>` 前注入 `<script id="BOARD_SVC_STATE" type="application/json">{…}</script>`（JSON 内 `</` 转义为 `<\/`），内容为运行时事实（`version` / `release_date` / `pid` / `port` / `started_at` / `uptime_s` / `rss_kb` / `cpu_pct` + `fingerprint`），供 1acl Task 板「服务状态」tab 消费；**默认关** ⇒ 页面行为与 1.5.1 完全一致
+  - **只在响应层注入**：不写盘，`file://` 直开同名文件不含该块（判据 H3）
+  - **注入响应忽略 Range**：字节数已变、206 语义失效 ⇒ 一律 200 全量 + `Cache-Control: no-store`
+  - **开关持久化**：registry 新增 `inject_svc_state` 字段（旧条目读不到键按 false）；幂等命中（该目录已运行且未注入）时显式告警「未生效，需 kill 后重启」，防假成功
+  - 新增模块 `src/http_server_cli/svc_state.py`（零外部依赖，资源指标走 `ps`）+ `tests/test_svc_state.py`（20 用例：H1~H4 + schema/转义/幂等/Range 交互/CLI 透传）
+
+### Fixed
+- **目录请求 `AttributeError: index_pages`（Python ≤3.11）** — `send_head` 目录分支直接读 `self.index_pages`，而该属性是 Python 3.12 才引入的 stdlib 类属性；3.9/3.11 下 `GET /dir/` 抛异常。改为「实例 index_page + 标准索引名」自拼候选列表，`test_directory_request_injects_index` 固化回归
+
+### Notes
+- 四同步：`__init__.__version__=1.6.0`(2026-11-28) / 本节 / `http-server.cli.spec.yaml version: 1.6.0` / `features.md 22 个测试模块，711 个测试用例`；全量 `711 passed`
+
 ## 1.5.1 (2026-10-15)
 
 ### Fixed

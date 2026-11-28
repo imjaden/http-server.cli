@@ -14,6 +14,7 @@ Range 请求支持：
 - 支持单范围请求（bytes=START-END / bytes=START-）
 """
 
+import io
 import os
 import glob
 import re
@@ -22,9 +23,20 @@ from pathlib import Path
 from typing import Optional, Tuple
 from urllib.parse import urlparse
 
+from http_server_cli.svc_state import build_injected_body, is_injectable, runtime_pid
+
 
 # Range 头解析: bytes=START-END 或 bytes=START-
 _RANGE_RE = re.compile(r'^bytes=(\d+)-(\d*)$')
+
+
+def _listening_port(server) -> int:
+    """取服务实际监听端口（HTTPServer.server_port，缺省回落到 server_address）。"""
+    port = getattr(server, 'server_port', None)
+    if port is None:
+        addr = getattr(server, 'server_address', None)
+        port = addr[1] if isinstance(addr, tuple) and len(addr) > 1 else 0
+    return int(port)
 
 # ── P1: log 降频 flush（每 100 条） ─────────────────────
 _log_count: int = 0
@@ -56,11 +68,15 @@ def _parse_range_header(range_header: str, file_size: int) -> Optional[Tuple[int
 class SmartHTTPRequestHandler(SimpleHTTPRequestHandler):
     """智能首页跳转 + Range 请求支持的 HTTP 请求处理器"""
 
-    def __init__(self, *args, directory=None, index_page='index.html', **kwargs):
+    def __init__(self, *args, directory=None, index_page='index.html',
+                 inject_svc_state=False, svc_started_at=None, **kwargs):
         if directory is None:
             directory = os.getcwd()
         self.directory = directory
         self.index_page = index_page
+        # SVC_STATE 注入（CL009）：默认关 ⇒ 未启用时页面行为与旧版完全一致（H4）
+        self.inject_svc_state = inject_svc_state
+        self.svc_started_at = svc_started_at
         super().__init__(*args, directory=directory, **kwargs)
 
     def send_head(self):
@@ -85,7 +101,12 @@ class SmartHTTPRequestHandler(SimpleHTTPRequestHandler):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return None
-            for index_name in self.index_pages:
+            # 首页候选：Python ≤3.11 的 stdlib 没有 index_pages 类属性（3.12+ 才提供），
+            # 故按「本实例 index_page + 标准索引名」自行拼装，避免 dir 请求 AttributeError。
+            candidates = getattr(self, 'index_pages', None) or ('index.html', 'index.htm')
+            if self.index_page and self.index_page not in candidates:
+                candidates = (self.index_page,) + tuple(candidates)
+            for index_name in candidates:
                 index = os.path.join(path, index_name)
                 if os.path.isfile(index):
                     path = index
@@ -106,6 +127,10 @@ class SmartHTTPRequestHandler(SimpleHTTPRequestHandler):
         try:
             fs = os.fstat(f.fileno())
             file_len = fs[6]
+
+            # ── SVC_STATE 注入（CL009）：启用且命中 HTML ⇒ 响应层改写 ──
+            if self.inject_svc_state and is_injectable(path):
+                return self._send_injected_html(f, path, fs)
 
             # Range 请求处理
             range_header = self.headers.get('Range')
@@ -138,6 +163,30 @@ class SmartHTTPRequestHandler(SimpleHTTPRequestHandler):
         except:
             f.close()
             raise
+
+    def _send_injected_html(self, f, path, fs):
+        """读入 HTML → 注入 BOARD_SVC_STATE → 以内存流返回（不写盘，判据 H3）。
+
+        注入响应忽略 Range（字节数已变，206 语义失效，CL009 A4 裁决）：
+        一律 200 全量 + `Cache-Control: no-store`，避免浏览器缓存旧状态。
+        """
+        try:
+            body = f.read()
+        finally:
+            f.close()
+        port = _listening_port(self.server)
+        payload = build_injected_body(
+            body, pid=runtime_pid(),
+            port=port,
+            started_at=self.svc_started_at,
+        )
+        self.send_response(200)
+        self.send_header('Content-type', self.guess_type(path))
+        self.send_header('Content-Length', str(len(payload)))
+        self.send_header('Last-Modified', self.date_time_string(fs.st_mtime))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        return io.BytesIO(payload)
 
     def do_GET(self):
         """处理 GET 请求，首页智能跳转，内存标记访问时间"""
@@ -200,10 +249,13 @@ class SmartHTTPRequestHandler(SimpleHTTPRequestHandler):
             sys.stderr.flush()
 
 
-def create_handler(directory: str, index_page: str = 'index.html'):
-    """创建绑定指定目录的处理器类"""
+def create_handler(directory: str, index_page: str = 'index.html',
+                   inject_svc_state: bool = False, svc_started_at=None):
+    """创建绑定指定目录的处理器类（inject_svc_state=True 时注入 BOARD_SVC_STATE 块）"""
     class DirectoryHandler(SmartHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
-            super().__init__(*args, directory=directory, index_page=index_page, **kwargs)
+            super().__init__(*args, directory=directory, index_page=index_page,
+                             inject_svc_state=inject_svc_state,
+                             svc_started_at=svc_started_at, **kwargs)
 
     return DirectoryHandler

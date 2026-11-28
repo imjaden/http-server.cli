@@ -1,5 +1,5 @@
 name: http-server.cli
-version: 1.5.1
+version: 1.6.0
 description: 基于 python3 -m http.server 的本地 HTTP 服务管理器。自动分配端口、追踪项目映射、管理服务生命周期、智能首页跳转、进程资源监控。
 date: 2026-06-23
 author: IRIS
@@ -26,6 +26,7 @@ capabilities:
   - url-flag
   - glob-resolution
   - data-migration
+  - svc-state-injection
 
 specs:
 
@@ -1203,3 +1204,57 @@ specs:
             given: 旧目录存在且迁移完全失败
             when: 首次执行 hs 命令
             then: 输出警告并继续使用新目录
+
+  svc-state-injection:
+    purpose: 为托管页面提供运行时服务状态通道（hermes-manager §2-17a / HTTP-SERVER-CL009）
+    requirements:
+      - id: svc-01
+        name: HTML 响应注入 BOARD_SVC_STATE 块
+        description: 启用 --inject-svc-state 时，每次 HTML 响应在最后一个 </body> 前注入单个 <script id="BOARD_SVC_STATE" type="application/json"> 块，JSON 内 </ 转义为 <\/；默认关 ⇒ 页面行为不变
+        priority: MUST
+        scenarios:
+          - name: 开启后单块可解析
+            given: hs start <dir> --inject-svc-state 且 dir/index.html 存在
+            when: GET /index.html
+            then:
+              - 响应含且仅含一个 BOARD_SVC_STATE 块
+              - 块 JSON 可解析且 mode == live
+              - running.pid 等于服务进程 pid，running.port 等于监听端口
+
+          - name: 未开启不注入
+            given: hs start <dir>（未加 --inject-svc-state）
+            when: GET /index.html
+            then:
+              - 状态码 200
+              - 响应不含 BOARD_SVC_STATE 块
+
+          - name: 不写盘
+            given: 注入已启用
+            when: 请求 HTML 响应
+            then:
+              - 磁盘上的 HTML 文件字节不变（file:// 直开无块）
+
+          - name: 注入响应忽略 Range
+            given: 注入已启用且请求带 Range 头
+            when: GET /index.html
+            then:
+              - 状态码 200 全量响应（非 206）
+              - 响应含 BOARD_SVC_STATE 块
+
+      - id: svc-02
+        name: 开关持久化与生效口径
+        description: 注入开关写入 registry 条目 inject_svc_state 字段；幂等命中（同目录已运行）时不改运行态，并在 stderr 显式告警未生效需重启
+        priority: SHOULD
+        scenarios:
+          - name: 登记字段
+            given: 以 --inject-svc-state 启动成功
+            when: 读取 registry.json
+            then:
+              - 该条目 inject_svc_state 为 true
+
+          - name: 幂等命中告警
+            given: 同目录已以未注入模式运行
+            when: 再次执行 hs start <dir> --inject-svc-state
+            then:
+              - 复用既有端口且不重启
+              - stderr 提示未生效、需 kill 后重启

@@ -15,6 +15,7 @@ from http.server import HTTPServer
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from http_server_cli.handler import create_handler
+from http_server_cli.utils import timestamp
 
 
 def main():
@@ -23,10 +24,14 @@ def main():
     parser.add_argument('directory', help='服务目录')
     parser.add_argument('--bind', default='localhost', help='绑定域名')
     parser.add_argument('--index', default='index.html', help='首页文件名（默认 index.html）')
+    parser.add_argument('--inject-svc-state', dest='inject_svc_state', action='store_true',
+                        help='为 HTML 响应注入 BOARD_SVC_STATE 服务状态块（CL009）')
     args = parser.parse_args()
 
     # 创建处理器
-    handler_class = create_handler(args.directory, index_page=args.index)
+    handler_class = create_handler(args.directory, index_page=args.index,
+                                   inject_svc_state=args.inject_svc_state,
+                                   svc_started_at=timestamp())
 
     # 启动服务
     server_address = (args.bind, args.port)

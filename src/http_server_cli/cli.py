@@ -333,6 +333,8 @@ def _cmd_start(manager, args):
                         help='指定端口（1024-65535，一次性覆盖 config.port；被占用即失败退出）')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--url', action='store_true')
+    parser.add_argument('--inject-svc-state', dest='inject_svc_state', action='store_true',
+                        help='为 HTML 响应注入 BOARD_SVC_STATE 服务状态块（§2-17a / CL009；默认关）')
     parsed, unknown = _parse_known_args(parser, args, allow_html=True)
     # ── --url 与 --json 互斥 ──
     # 注: CLI 层互斥错误也走 stderr，保证 "$(hs . --url 2>/dev/null)" 不受污染
@@ -371,6 +373,7 @@ def _cmd_start(manager, args):
             url_only=parsed.url,
             index_page=index_page,
             port=parsed.port,
+            inject_svc_state=parsed.inject_svc_state,
         )
     except UsageError:
         sys.exit(2)  # 端口越界等用法错误（D4 / D9e）
