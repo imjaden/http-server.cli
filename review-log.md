@@ -1416,3 +1416,58 @@ round-2 限定复审（范围严格按 v1.0 §六）。**SEC-001 闭合**：`_is
 | HM-CL008-OBS-006 | harness 版本断言无单一源等值 | 🟢 | P2 | 记录 + 建议（下批 `test@verify`） |
 | HM-CL008-OBS-007 | harness 触碰真实 `services.json` | 🟢 | P2 | 记录 + 建议（下批 `test@verify`） |
 | HM-CL008-OBS-008 | A11 缺 xdist 时 IndexError | 🟢 | P3 | 记录 |
+
+---
+
+## 2026-11-28 — Implementation audit: HTTP-SERVER-CL009（SVC_STATE 注入钩子）首轮
+
+- **Reviewer**: Security Reviewer (review profile)
+- **Level**: L3 (新增响应层注入面 + registry schema 扩展 + 跨仓契约)
+- **Scope**: `28ba919` — 14 files, +675/−18（`svc_state.py` 新增 160 行 / `handler.py` 注入分支 + `index_pages` 修复 / runner+server+registry+cli 透传 / 测试 20 例 / 四同步 / 设计件）；基线 `cc8f65b`，ahead 1（未 push）
+- **Verdict**: ❌ **FAIL（阻断 push）**
+- **Score**: 79 / 100 (Rating: B-)
+
+### Summary
+
+首轮实现审计，判据由跨仓转交件（hermes-manager handoff 2026-11-08）§3 H1–H4 派生，规范真值 §2-17a。**字面 H1–H4 全绿**（只读副本托管真页面：块数 1 / `mode=live` / `running.pid` 与 `lsof -ti` 一致 / 磁盘字节不变 / 未启用 200 且 Range 仍 206；HEAD `Content-Length` 用注入后长度；`</` 转义与 `ensure_ascii` 经 `</script><img src=x onerror=…>` 对抗样本验证；`ps` 失败置 `null` 不伪造），四同步与 harness 面亦绿（**711 passed** / 22 模块 / A12 PASS / port-flag 31/31 / port-residual 12/13）。**但 1 项 🔴 P0 阻断**：`inject_into_html` 以「body 含字符串 `BOARD_SVC_STATE`」判"已有块"（`svc_state.py:142`），而消费方按转交件 §5 渲染该块必然写出 `document.getElementById("BOARD_SVC_STATE")`（hermes-manager 现网 `web/1acl/index.html:107` 对 `BOARD_DOCS` 即此写法）⇒ 注入被跳过，H1 由 1 归 **0** 且零告警。真页面副本实测复现（注入前 1 块 → 加一行取块代码后 0 块）；`test_injection_is_idempotent` 只覆盖「真块」形态，故 711 全绿未拦住。另 3 项 🟡 P1：dashboard `/api/restart` 透传缺失（`dashboard.py:401` 不传 `inject_svc_state`/`index_page`）⇒「开关持久化」承诺不成立；schema 与 §2-17a ② 实质偏差未收敛（缺 `uptime_h`/`mem_pct`/`rss_mb`/`running.fingerprint`/`source`/`stale`/`stale_reason`/`restart_cmd`，fingerprint 16 vs 规范 8 位）—— 转交件 §2.3 与规范真值冲突，报告 §二 给收敛口径；`AGENTS.md:8` 仍写 691（违反本仓「数字变动同批改本行」）。另记 12 项 🟢（含 `index_pages` 修复在 3.12+ 引入 `-i` 行为变化而无测试覆盖、`port-residual-verify` 非沙箱导致带 `HS_DATA_DIR` 时假 FAIL、`A4-修前反证` flaky 0/12 但跑 `ef125b3` 基线零 CL009 代码 ⇒ 独立判定不阻断）。探针全程 `HS_DATA_DIR` 沙箱，真实 registry 前后 sha256 一致，8081/8083 在跑服务与 hermes-manager 仓零改动。
+
+### Findings
+
+| # | Severity | Title | File:Line | Status |
+|:--|:--------|:------|:----------|:------|
+| HM-CL009-SEC-001 | 🔴 | 幂等判据用子串 ⇒ 消费方接入即静默失效（H1 归 0） | `svc_state.py:142` | Open（阻断 push） |
+| HM-CL009-SEC-002 | 🟡 | dashboard 重启丢 `inject_svc_state`（与 `index_page`） | `dashboard.py:401` | Open |
+| HM-CL009-SEC-003 | 🟡 | schema 与 §2-17a ② 偏差未收敛（缺 6 键 / 位宽 16 vs 8 / 位置不同） | `svc_state.py:101-123` | Open（需用户裁定位宽） |
+| HM-CL009-OBS-011 | 🟡 | `AGENTS.md` 测试基线 691 未同批更新 | `AGENTS.md:8` | Open（一行） |
+| HM-CL009-OBS-001 | 🟢 | 注入响应缺 `Accept-Ranges` | `handler.py:182-188` | 记录 |
+| HM-CL009-OBS-002 | 🟢 | 幂等信息块不回显注入态；反向静默 | `server.py:320-340` | 记录 + 建议 |
+| HM-CL009-OBS-003 | 🟢 | 每请求 `ps`（+3.1ms）单线程串行 | `svc_state.py:47-72` | 记录（设计已声明） |
+| HM-CL009-OBS-004 | 🟢 | 目录列表 HTML 不注入（§2-17a ① 字面张力） | `handler.py:112` | 记录 + 建议写入 spec |
+| HM-CL009-OBS-005 | 🟢 | `status --json` 未回显开关（模式不可观察） | `cli.py` status | 建议 additive |
+| HM-CL009-OBS-006 | 🟢 | `index_pages` 3.12+ 分支无测试；`-i` 行为变化未入 CHANGELOG | `handler.py:106-111` | 记录 + 建议 |
+| HM-CL009-OBS-007 | 🟢 | 设计件 frontmatter 缺 `title`（`hm check quality` ❌） | `documents/http-server-cl009-…-design-v1.0.md:1-9` | 记录（一行） |
+| HM-CL009-OBS-008 | 🟢 | 注入块对任意客户端暴露 pid/版本/RSS | `svc_state.py:109-123` | 记录（契约要求） |
+| HM-CL009-OBS-009 | 🟢 | `port-residual-verify` 非沙箱 ⇒ 带 `HS_DATA_DIR` 时假 FAIL（8/13） | `scripts/port-residual-verify.py:30-36` | 记录 + 建议 |
+| HM-CL009-OBS-010 | 🟢 | `A4-修前反证` flaky（本轮 0/12），与 CL009 无关 | `scripts/port-residual-verify.py:289-315` | 不阻断；建议确定性化 |
+| HM-CL009-OBS-012 | 🟢 | `hs help` 未登记 `--inject-svc-state` | `cli.py` help 文本 | 记录 + 建议 |
+
+### Positives
+
+- 注入做在正确的层：`send_head` 分支 + `io.BytesIO`，`f.read()` 后即 `close`；全仓审计无任何注入路径写盘（H3 结构性成立，非仅测试断言）
+- HEAD 陷阱处理正确：`Content-Length` 用注入后长度（20040↔20040），避开「HEAD 声明原长、GET 返回注入长」的经典错位
+- 转义/编码双重到位：`ensure_ascii=True` + `</`→`<\/`，对抗样本验证块内无原始 `</script`、JSON 可还原、块纯 ASCII（与页面 charset 无关）
+- 失败不伪装：`ps` 不可用 / pid 不存在 ⇒ 两键 `null` 且键位保留，`uptime_s` 不可解析 ⇒ `null`
+- 旧 registry 条目安全降级（全仓仅 `entry.get('inject_svc_state', False)`），手工删键实测「告警 + 不崩」
+- 幂等命中不假成功（stderr 显式告警而非退出码欺骗）；`hs kill` 后重开可真切模式（双向实测）
+- `index_pages` 修复命中真缺陷（3.9/3.11 实测 `hasattr=False`，旧码必抛）且保守，零新增依赖（`ps`）
+
+### Tracking
+
+| Issue | Title | Severity | Priority | Status |
+|:------|:------|:--------|:--------|:------|
+| HM-CL009-SEC-001 | 幂等判据改匹配标签 + 回归用例 | 🔴 | P0 | Open（阻断 push，round-2 必改） |
+| HM-CL009-SEC-002 | dashboard restart 透传开关 | 🟡 | P1 | Open（round-2 必改） |
+| HM-CL009-SEC-003 | schema 对齐 §2-17a 或书面登记偏差 | 🟡 | P1 | Open（round-2 二选一） |
+| HM-CL009-OBS-011 | `AGENTS.md` 691→711 | 🟡 | P1 | Open（round-2 必改） |
+| HM-CL009-OBS-001/002/003/004/005/006/007/008/009/012 | P2 记录项 | 🟢 | P2 | 记录（可折入后续 `test@verify`） |
+| HM-CL009-OBS-010 | `A4-修前反证` 确定性化 | 🟢 | P3 | 记录（不阻断） |
