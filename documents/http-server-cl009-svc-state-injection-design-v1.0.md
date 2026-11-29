@@ -107,3 +107,27 @@ hermes-manager 转交件（2026-11-08）要求：托管 `web/` 的 http-server r
 
 - 关闭注入：不带 `--inject-svc-state` 重启服务即可；或 `hs kill <port>` 后按旧参数重启。
 - 代码回退：`git revert <CL009 提交>`（新模块为独立文件，handler 侧仅一个分支 + 一个方法，回退无残留）。
+
+## 八、CL010 修订（首轮审计 FAIL 后的收敛，2026-11-29）
+
+首轮审计（`documents/review/http-server-cli-cl009-audit-v1.0-20261128.md`，FAIL 79/100 B-）提出 1×P0 + 3×P1，
+本批按用户裁定「全采推荐」（C1 补 §2-17a ② 全键集 / C2 fingerprint 8 位）收敛：
+
+| 项 | 缺陷实质 | 收敛做法 |
+|:--|:--|:--|
+| SEC-001（P0） | 幂等判据 `BLOCK_ID in body` 是**子串**语义：消费方按 §5 接 `getElementById("BOARD_SVC_STATE")` 后页面永远被判「已有块」⇒ H1 在真实接入后必失效且无告警 | 改为块标签本体正则 `has_injected_block()`（`<script[^>]*\bid\s*=\s*["']BOARD_SVC_STATE["']`，`re.I`）；补两条回归（JS 引用 / 注释提及 均仍注入） |
+| SEC-002（P1） | dashboard `/api/restart` 走 `manager.start(path, daemon, json)`，`inject_svc_state` 与 `index_page` 双丢 ⇒ 重启静默退回默认态 | 用**函数入口捕获的 entry** 复原两参数（`registry.remove` 之后 find 已空） |
+| SEC-003（P1） | schema 只落转交件 §2.3 最小集：缺 `uptime_h` / `rss_mb` / `mem_pct` / `running.fingerprint` / `source` / `stale` / `stale_reason` / `restart_cmd` 共 8 键，指纹 16 位，仅转义 `</` 序列 | 补齐 §2-17a ② 全键集 + `SCHEMA_VERSION=2`；指纹 `[:8]`；JSON 内所有 `<` → `\u003c`（比只转义 `</` 更严，`JSON.parse` 原样还原） |
+| OBS-011（P1） | `AGENTS.md` 基线仍写 `691 passed`（违反本仓「数字变动同批改本行」） | 改 `714 passed`；`hs help` 顺带登记 `--inject-svc-state`（OBS-012） |
+
+**schema 现状（`SCHEMA_VERSION=2`）**：
+`mode` / `generated_at` /
+`running{version, release_date, pid, port, started_at, uptime_s, uptime_h, rss_kb, rss_mb, cpu_pct, mem_pct, fingerprint}` /
+`source{version, release_date, fingerprint}` / `stale` / `stale_reason` / `restart_cmd` / `fingerprint`。
+无外部 state 文件 ⇒ `stale` 恒 false、`source` 与 `running` 同源（identity 一致时消费方无需 stale 分支）。
+
+**判据口径变更（重要）**：H1「含且仅含一个块」的**检测方式**必须是块标签而非 id 子串 ——
+消费方实现（`getElementById`）与生产者判据必须解耦，否则接入即互相破坏。这是本批最贵的教训。
+
+**验证（实测）**：`pytest tests/ -q` → 714 passed（`test_svc_state.py` 23 用例）；P0 复现命令 → 1（修前 0）；
+A12 四同步 PASS；`port-flag-verify` 31/31 PASS。

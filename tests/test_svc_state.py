@@ -77,24 +77,31 @@ class TestSchema:
     def test_build_svc_state_schema(self):
         state = svc_state.build_svc_state(pid=os.getpid(), port=8083,
                                           started_at='2026-11-28T10:00:00')
-        assert set(state) == {'mode', 'generated_at', 'running', 'fingerprint'}
+        # §2-17a ② 键集（CL010 SEC-003 补齐）
+        assert set(state) == {'mode', 'generated_at', 'running', 'source',
+                              'stale', 'stale_reason', 'restart_cmd', 'fingerprint'}
         assert state['mode'] == 'live'
         assert set(state['running']) == {
-            'version', 'release_date', 'pid', 'port', 'started_at',
-            'uptime_s', 'rss_kb', 'cpu_pct'}
+            'version', 'release_date', 'pid', 'port', 'started_at', 'uptime_s',
+            'uptime_h', 'rss_kb', 'rss_mb', 'cpu_pct', 'mem_pct', 'fingerprint'}
+        assert set(state['source']) == {'version', 'release_date', 'fingerprint'}
         assert state['running']['version'] == __version__
         assert state['running']['release_date'] == __release_date__
         assert state['running']['pid'] == os.getpid()
         assert state['running']['port'] == 8083
         assert isinstance(state['running']['uptime_s'], int)
         assert state['running']['uptime_s'] >= 0
+        assert state['stale'] is False and state['stale_reason'] == ''
+        assert state['restart_cmd'] == ''
+        # 无外部 state 文件 ⇒ source 与 running 同源
+        assert state['source']['fingerprint'] == state['running']['fingerprint'] == state['fingerprint']
 
     def test_fingerprint_is_stable_and_pid_scoped(self):
         a = svc_state.compute_fingerprint('1.6.0', 8083, 100)
         b = svc_state.compute_fingerprint('1.6.0', 8083, 100)
         c = svc_state.compute_fingerprint('1.6.0', 8083, 101)
         assert a == b and a != c
-        assert len(a) == 16
+        assert len(a) == 8, '§2-17a ②：fingerprint 一律截 8 位'
 
     def test_uptime_parsing(self):
         assert svc_state.compute_uptime_s(None) is None
@@ -103,18 +110,19 @@ class TestSchema:
 
     def test_metrics_unknown_pid_keeps_keys(self):
         metrics = svc_state.read_process_metrics(999999)
-        assert set(metrics) == {'rss_kb', 'cpu_pct'}
-        assert metrics['rss_kb'] is None and metrics['cpu_pct'] is None
+        assert set(metrics) == {'rss_kb', 'rss_mb', 'cpu_pct', 'mem_pct'}
+        assert all(v is None for v in metrics.values())
 
 
 class TestRender:
-    def test_block_is_ascii_and_escapes_closing_tag(self):
+    def test_block_is_ascii_and_escapes_angle_bracket(self):
         block = svc_state.render_block({'mode': 'live', 'note': '</script>危险'})
         # 块整体纯 ASCII（ensure_ascii）⇒ 任何 charset 的页面都可安全拼接
         block.encode('ascii')
-        assert '<\\/script>' in block
-        assert '</script>危险' not in block
-        assert block.startswith('<script id="BOARD_SVC_STATE" type="application/json">')
+        payload = block.split('>', 1)[1].rsplit('</script>', 1)[0]
+        assert '<' not in payload, '§2-17a ⑥：JSON 内所有 < 必须转义 \\u003c'
+        assert '\\u003c' in payload
+        assert json.loads(payload) == {'mode': 'live', 'note': '</script>危险'}
 
     def test_inject_before_last_body(self):
         body = b'<html><body>a</body></html>'
@@ -131,7 +139,21 @@ class TestRender:
         once = svc_state.inject_into_html(body, '<script id="BOARD_SVC_STATE"></script>')
         twice = svc_state.inject_into_html(once, '<script id="BOARD_SVC_STATE"></script>')
         assert once == twice
-        assert twice.count(b'BOARD_SVC_STATE') == 1
+        assert twice.count(b'id="BOARD_SVC_STATE"') == 1
+
+    def test_page_js_referencing_id_does_not_suppress_injection(self):
+        """CL010 SEC-001 回归：消费方 JS 里的 getElementById 不算「已有块」。"""
+        body = (b'<html><body><script>'
+                b'var s=document.getElementById("BOARD_SVC_STATE");'
+                b'</script></body></html>')
+        out = svc_state.inject_into_html(body, '<script id="BOARD_SVC_STATE"></script>')
+        assert svc_state.has_injected_block(out)
+        assert out.count(b'BOARD_SVC_STATE') == 2   # 页面 JS 1 处 + 注入块 1 处
+
+    def test_comment_mentioning_id_does_not_suppress_injection(self):
+        body = b'<html><body><!-- BOARD_SVC_STATE --></body></html>'
+        out = svc_state.inject_into_html(body, '<script id="BOARD_SVC_STATE"></script>')
+        assert svc_state.has_injected_block(out)
 
     def test_is_injectable(self):
         assert svc_state.is_injectable('/x/index.html')
@@ -154,7 +176,9 @@ class TestHttpInjection:
         assert state['running']['pid'] == os.getpid()
         assert state['running']['port'] == port
         assert state['running']['version'] == __version__
-        assert len(state['fingerprint']) == 16
+        assert len(state['fingerprint']) == 8
+        assert state['running']['fingerprint'] == state['fingerprint']
+        assert 'stale' in state and state['stale'] is False
 
     def test_h3_disk_file_never_contains_block(self, site):
         target = site / 'index.html'
@@ -238,3 +262,42 @@ class TestPlumbing:
         manager2 = FakeManager()
         cli._cmd_start(manager2, ['.'])
         assert manager2.kwargs['inject_svc_state'] is False
+
+    def test_dashboard_restart_restores_flag(self, monkeypatch):
+        """CL010 SEC-002 回归：dashboard 重启必须从原条目复原注入开关与首页名。"""
+        from http_server_cli import dashboard
+
+        class FakeRegistry:
+            def __init__(self, entry):
+                self.entry = entry
+
+            def find(self, port=None, path=None):
+                if self.entry and port == self.entry['port']:
+                    return self.entry
+                return None
+
+            def remove(self, port=None, path=None):
+                pass
+
+        class FakeManager:
+            def __init__(self, entry):
+                self.registry = FakeRegistry(entry)
+                self.kwargs = {}
+
+            def start(self, **kwargs):
+                self.kwargs = kwargs
+                return True
+
+        entry = {'port': 8123, 'path': '/tmp/site', 'pid': 0,
+                 'inject_svc_state': True, 'index_page': 'sub/x.html'}
+        handler = object.__new__(dashboard.DashboardHandler)
+        fake = FakeManager(entry)
+        handler.manager = fake          # type: ignore[assignment]
+        handler._json = lambda *a, **k: None          # 不写 socket
+        handler._error = lambda *a, **k: None
+        monkeypatch.setattr(dashboard, 'is_process_alive', lambda pid: False)
+
+        handler._handle_restart(8123)
+
+        assert fake.kwargs['inject_svc_state'] is True
+        assert fake.kwargs['index_page'] == 'sub/x.html'

@@ -397,8 +397,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 os.remove(log_path)
             except OSError:
                 pass
-        # start (daemon mode)
-        self.manager.start(path=path, daemon=True, json=False)
+        # start (daemon mode) —— CL010 SEC-002：从重启前的条目复原运行参数（开关 + 首页名）
+        # 注：entry 在函数入口捕获（registry.remove 之后 find 已为空）
+        self.manager.start(path=path, daemon=True, json=False,
+                           inject_svc_state=entry.get('inject_svc_state', False),
+                           index_page=entry.get('index_page'))
         # 获取新端口
         new_entry = self.manager.registry.find(path=path)
         new_port = new_entry['port'] if new_entry else None

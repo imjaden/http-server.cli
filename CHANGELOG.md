@@ -3,17 +3,21 @@
 ## 1.6.0 (2026-11-28)
 
 ### Added
-- **SVC_STATE 注入钩子（HTTP-SERVER-CL009）** — 对接 hermes-manager `skills-governance/cli-args-reference.md` §2-17a：`hs start --inject-svc-state` 开启后，runner 在**每次 HTML 响应**中于 `</body>` 前注入 `<script id="BOARD_SVC_STATE" type="application/json">{…}</script>`（JSON 内 `</` 转义为 `<\/`），内容为运行时事实（`version` / `release_date` / `pid` / `port` / `started_at` / `uptime_s` / `rss_kb` / `cpu_pct` + `fingerprint`），供 1acl Task 板「服务状态」tab 消费；**默认关** ⇒ 页面行为与 1.5.1 完全一致
+- **SVC_STATE 注入钩子（HTTP-SERVER-CL009 / CL010）** — 对接 hermes-manager `skills-governance/cli-args-reference.md` §2-17a：`hs start --inject-svc-state` 开启后，runner 在**每次 HTML 响应**中于 `</body>` 前注入 `<script id="BOARD_SVC_STATE" type="application/json">{…}</script>`（JSON 内所有 `<` 转义为 \u003c，见 Fixed SEC-003），供 1acl Task 板「服务状态」tab 消费；**默认关** ⇒ 页面行为与 1.5.1 完全一致
+  - **schema（`SCHEMA_VERSION=2`，§2-17a ② 全键集）**：`mode` / `generated_at` / `running{version, release_date, pid, port, started_at, uptime_s, uptime_h, rss_kb, rss_mb, cpu_pct, mem_pct, fingerprint}` / `source{version, release_date, fingerprint}` / `stale` / `stale_reason` / `restart_cmd` / `fingerprint`（`sha256("version|port|pid")[:8]`，一律 8 位）
   - **只在响应层注入**：不写盘，`file://` 直开同名文件不含该块（判据 H3）
   - **注入响应忽略 Range**：字节数已变、206 语义失效 ⇒ 一律 200 全量 + `Cache-Control: no-store`
   - **开关持久化**：registry 新增 `inject_svc_state` 字段（旧条目读不到键按 false）；幂等命中（该目录已运行且未注入）时显式告警「未生效，需 kill 后重启」，防假成功
-  - 新增模块 `src/http_server_cli/svc_state.py`（零外部依赖，资源指标走 `ps`）+ `tests/test_svc_state.py`（20 用例：H1~H4 + schema/转义/幂等/Range 交互/CLI 透传）
+  - 新增模块 `src/http_server_cli/svc_state.py`（零外部依赖，资源指标走 `ps`）+ `tests/test_svc_state.py`（23 用例：H1~H4 + schema/转义/幂等/Range 交互/CLI 透传/dashboard 重启）
 
 ### Fixed
 - **目录请求 `AttributeError: index_pages`（Python ≤3.11）** — `send_head` 目录分支直接读 `self.index_pages`，而该属性是 Python 3.12 才引入的 stdlib 类属性；3.9/3.11 下 `GET /dir/` 抛异常。改为「实例 index_page + 标准索引名」自拼候选列表，`test_directory_request_injects_index` 固化回归
+- **SEC-001 幂等判据用子串（round-2 复审，首轮 P0）** — 旧实现 `BLOCK_ID in body`：消费方页面按 §5 接 `getElementById("BOARD_SVC_STATE")` 后即被判「已有块」⇒ 注入归 0 且无告警（H1 在真实接入后必失效）。改为块标签本体正则 `has_injected_block()`（`<script[^>]*\bid\s*=\s*["']BOARD_SVC_STATE["']`，大小写不敏感）；新增两条回归（页面 JS 引用 id / HTML 注释提及 id 均仍注入）
+- **SEC-002 dashboard 重启丢注入开关** — `/api/restart` 走 `manager.start(path, daemon, json)` 未透传 `inject_svc_state`（`index_page` 同样丢），重启即静默退回默认态。改为从**重启前 registry 条目**复原两参数（`registry.remove` 之后 find 已为空，故用函数入口的 `entry`），`test_dashboard_restart_restores_flag` 固化
+- **SEC-003 schema 与 §2-17a ② 缺口** — 首轮只落转交件 §2.3 最小集（缺 6 键、指纹 16 位、仅转义 `</` 序列）。按 C1/C2 裁定补齐全键集并 `SCHEMA_VERSION=2`；`fingerprint` 收 8 位；JSON 内**所有 `<` 转义为 \u003c**（§2-17a ⑥，比只转义 `</` 更严），`JSON.parse` 侧原样还原
 
 ### Notes
-- 四同步：`__init__.__version__=1.6.0`(2026-11-28) / 本节 / `http-server.cli.spec.yaml version: 1.6.0` / `features.md 22 个测试模块，711 个测试用例`；全量 `711 passed`
+- 四同步：`__init__.__version__=1.6.0`(2026-11-28) / 本节 / `http-server.cli.spec.yaml version: 1.6.0` / `features.md 22 个测试模块，714 个测试用例`；全量 `714 passed`
 
 ## 1.5.1 (2026-10-15)
 

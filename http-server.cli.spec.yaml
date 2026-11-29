@@ -1210,7 +1210,7 @@ specs:
     requirements:
       - id: svc-01
         name: HTML 响应注入 BOARD_SVC_STATE 块
-        description: 启用 --inject-svc-state 时，每次 HTML 响应在最后一个 </body> 前注入单个 <script id="BOARD_SVC_STATE" type="application/json"> 块，JSON 内 </ 转义为 <\/；默认关 ⇒ 页面行为不变
+        description: 启用 --inject-svc-state 时，每次 HTML 响应在最后一个 </body> 前注入单个 <script id="BOARD_SVC_STATE" type="application/json"> 块（SCHEMA_VERSION=2；JSON 内所有 < 转义为 \u003c）；键集 = §2-17a ② 全键集（mode/generated_at/running{version,release_date,pid,port,started_at,uptime_s,uptime_h,rss_kb,rss_mb,cpu_pct,mem_pct,fingerprint}/source{version,release_date,fingerprint}/stale/stale_reason/restart_cmd/fingerprint，fingerprint 截 8 位）；幂等判据为块标签本体（页面 JS 引用同 id 不影响注入）；默认关 ⇒ 页面行为不变
         priority: MUST
         scenarios:
           - name: 开启后单块可解析
@@ -1251,6 +1251,13 @@ specs:
             when: 读取 registry.json
             then:
               - 该条目 inject_svc_state 为 true
+
+          - name: dashboard 重启复原开关
+            given: 该端口条目 inject_svc_state=true
+            when: 调用 dashboard /api/restart
+            then:
+              - 重启后的 registry 条目 inject_svc_state 仍为 true
+              - 重启后的响应仍含 BOARD_SVC_STATE 块
 
           - name: 幂等命中告警
             given: 同目录已以未注入模式运行

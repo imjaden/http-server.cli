@@ -211,8 +211,10 @@ _HELP = """============================================================
             此帮助信息（子命令: hs web help / dashboard help / mcp help / bookmark help）
 
 ── 选项 ──
-  --json         结构化 JSON 输出（所有管理命令可追加）
-  --url          仅输出完整 URL 字符串（仅 start，与 --json 互斥）
+  --json             结构化 JSON 输出（所有管理命令可追加）
+  --url              仅输出完整 URL 字符串（仅 start，与 --json 互斥）
+  --inject-svc-state 为 HTML 响应注入 BOARD_SVC_STATE 服务状态块
+                     （§2-17a 运行时通道；仅 start，默认关）
 
 📋 示例:
   hs -o                                  # 当前目录起服务 + 开浏览器
