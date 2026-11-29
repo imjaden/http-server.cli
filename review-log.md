@@ -1471,3 +1471,41 @@ round-2 限定复审（范围严格按 v1.0 §六）。**SEC-001 闭合**：`_is
 | HM-CL009-OBS-011 | `AGENTS.md` 691→711 | 🟡 | P1 | Open（round-2 必改） |
 | HM-CL009-OBS-001/002/003/004/005/006/007/008/009/012 | P2 记录项 | 🟢 | P2 | 记录（可折入后续 `test@verify`） |
 | HM-CL009-OBS-010 | `A4-修前反证` 确定性化 | 🟢 | P3 | 记录（不阻断） |
+
+---
+
+## 2026-11-29 — Implementation audit r2: HTTP-SERVER-CL009（round-2 限定复审）
+
+- **Reviewer**: Security Reviewer (review profile)
+- **Level**: L3（限定复审：只核 4 项收敛，不重审整批）
+- **Scope**: `ca61cbd`（11 files, +448/−52；代码面 3 文件 `svc_state.py` / `dashboard.py` / `cli.py`）；前序 `28ba919` / `b6f7ddd`；基线 `cc8f65b`；工作树 clean；ahead 3（未 push）
+- **Verdict**: ✅ **PASS（可推）**
+- **Score**: 90 / 100 (Rating: A-)
+- **Report**: `documents/review/http-server-cli-cl009-audit-r2-v1.0-20261129.md`
+
+### Summary
+
+4/4 项（1×P0 + 3×P1）**全部真实闭合**，且均为判据级修复：SEC-001 幂等判据改为块标签本体正则（10 形态矩阵全 PASS，`getElementById` 引用不再抑制注入；旧模块实测 count 0 → 新 1）；SEC-002 用函数入口捕获的 entry 复原 `inject_svc_state`/`index_page`（真实 Registry `remove` 后 entry 仍持值 + 真实 `_handle_restart` 实收两参数 + 端到端重启后 `inject_svc_state=True` 且新端口单块，原端口 18951 → 8085 属既有行为）；SEC-003 键集 ⊇ §2-17a ② 全键、三处 fingerprint 同 8 位、`payload` 内裸 `<` 计数 0 且 `</script` 仅收尾 1 处、无 `\\u003c` 二次转义、`JSON.parse` 原样还原；OBS-011/012 实测通过（`714 passed` / `714 collected` / `hs help` 已登记）。实测面：`23 passed`（test_svc_state）/ `714 passed` 全量 / A12 PASS 22 模块 / port-flag 31/31 / 复审探针 30 断言 EXIT 0。**未发现本批引入的新 P0/P1**；记 1×P2（判据残余误判面 A11–A13 未落文档）+ 4×🟢/OBS，另发现**既有**缺陷 OBS-013（`/api/restart` 因 `daemon+json=False` 进 `tail -f` 永久阻塞，实测 90s 无响应，重启本身成功）。探针全程 `HS_DATA_DIR` 沙箱，真实 `~/.http-server.cli` 零读写。
+
+### Findings
+
+| # | Severity | Title | File:Line | Status |
+|:--|:--------|:------|:----------|:------|
+| HM-CL009-SEC-001 | 🔴→✅ | 幂等判据改块标签本体（P0 闭合） | `svc_state.py:41-42,54-62` | Closed |
+| HM-CL009-SEC-002 | 🟡→✅ | dashboard 重启复原开关 + 首页名（时序陷阱已避） | `dashboard.py:377,402-404` | Closed |
+| HM-CL009-SEC-003 | 🟡→✅ | schema 全键集 / 指纹 8 位 / 全 `<` 转义 | `svc_state.py:110-157,168` | Closed |
+| HM-CL009-OBS-011/012 | 🟡→✅ | `AGENTS.md:8`=714（实测同数）/ `hs help` 登记开关 | `AGENTS.md:8`、`cli.py:214-216` | Closed |
+| HM-CL009-SEC-004 | 🟡 P2 | 判据残余误判面（注释伪标签 / `data-id` / 无引号 id）未落文档 | `svc_state.py:41-42` | Open（建议下笔 docs，不必改正则） |
+| HM-CL009-OBS-013 | 🟡 P1（既有） | `/api/restart` 进 `tail -f` 永久阻塞（90s 无响应）+ 端口回退默认 | `server.py:579-582` + `dashboard.py:402` | Open（非本批引入，建议单独 `fix@cli`） |
+| HM-CL009-OBS-014/015/016/017/018 | 🟢 | schema 超集（`rss_kb`/top `fingerprint`）/ CHANGELOG「缺 6 键」笔误（实 8）/ `SCHEMA_VERSION` 不进报文 / `stale` 语义需对消费方明示 / 指纹含 pid | 见报告 §三 | 记录 |
+
+### Tracking
+
+| Issue | Title | Severity | Priority | Status |
+|:------|:------|:--------|:--------|:------|
+| HM-CL009-SEC-001/002/003、OBS-011/012 | round-1 阻断项 | 🔴🟡 | P0/P1 | **Closed（round-2 实证）** |
+| HM-CL009-SEC-004 | 误判面文档化 | 🟡 | P2 | Open（建议 `docs@release`） |
+| HM-CL009-OBS-013 | `/api/restart` 阻塞 + 端口保留 | 🟡 | P1 | Open（既有，单独一笔） |
+| HM-CL009-OBS-014/015/016/017/018 | 🟢 记录项 | 🟢 | P2/P3 | 记录 |
+
+- **Push**: 建议 ops 推送 `28ba919` / `b6f7ddd` / `ca61cbd` 三笔（`git push origin ca61cbd:main`，勿用 `origin main`）；本报告笔随后单独推。
