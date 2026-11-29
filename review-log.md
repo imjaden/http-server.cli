@@ -1547,3 +1547,40 @@ round-2 限定复审（范围严格按 v1.0 §六）。**SEC-001 闭合**：`_is
 | HM-CL009-OBS-014/018、CL012-OBS-2/3 | 记录项 | 🟢 | P2/P3 | 记录 |
 
 - **Push**: **不推**——修后推。先出 `docs@release:` 一笔改 `features.md:98`（FIX-1），随后 `git push origin <修后 sha>:main`（勿用 `origin main`，勿搭车未审笔）；本报告笔只提交不推送。
+
+## 2026-11-29 — Implementation audit: HTTP-SERVER-CL011（harness 加固四项：A12 单源断言 / A11 沙箱 / 包装形态用例 / 缺 xdist 兜底，限定复审）
+
+- **Reviewer**: Security Reviewer (review profile)
+- **Level**: L3（限定复审：只判 CL008 遗留 OBS-005~008 四项，不通审整仓）
+- **Scope**: `1ad0a2f`（6 files, +107/−25；`scripts/cl005-verify.py` / `scripts/port-flag-verify.py` / `tests/test_cl008_web_domain_guard.py` / 三处文档计数）；基线 `origin/main = bfd4331`；工作树 clean；ahead 1（未 push）
+- **Verdict**: ⚠️ **CONDITIONAL_PASS（修后推）**
+- **Score**: 88 / 100 (Rating: A− / B+)
+- **Report**: `documents/review/http-server-cli-cl011-audit-v1.0-20261129.md`
+
+### Summary
+
+4 项判据 **4/4 闭**，全部实测。① A12 由「正则能命中」升级为单源等值：`_pkg_version()` 取 `__init__.__version__`（1.6.0），`hs version` / CHANGELOG 标题 / `spec.yaml version` 与三项等值、`features.md` 模块数 == `git ls-files tests/test_*.py` 去重数（22）、用例数 == `AGENTS.md` 期望（720），三次正向变异（features 721 / CHANGELOG 1.6.1 / spec 1.6.1）**各自精确命中对应项 False**、其余四项 True，还原后 numstat 为空。② `port-flag-verify::a11` 五次 `hs` 调用全走 `HS_DATA_DIR` mkdtemp 沙箱：全量跑前后真实 `services.json` sha256 一致（8fd099eb…dc85）、cl003-demo 命中 0、TMPDIR 无 `hs_pf_a11_*`；异常注入（add 后 KeyboardInterrupt）证实写入只在沙箱（沙箱 services.json 含 cl003-demo、真实 sha 不变）但**沙箱目录未回收**（P2）；`timeout 5` 中断仅跑到 A10（未进 A11），临时改写的真实 registry 已按脚本口径清理、sha 精确复原 a24508f6…。③ 5 形态（command/env 赋值/sudo/nohup/bash -lc）全判 False 且 5 个新用例固化（715→720），docstring 钉子变异实测转红（`AssertionError: docstring 缺包装形态声明: command hs`）。④ `_run_pytest` 在 .venv（无 xdist）实测 rc=4 → `(pytest 无输出)` 无 IndexError，降级串行给 720 passed；py3.12（xdist 3.8.0）`-n 4` PASS 720；有 xdist 且真失败时 stderr 为空、判据不命中（误判探针 False）。**必修 1×P1（本批引入）**：① 的用例数轴两端都是文档（features ↔ AGENTS），pytest 实测数不参与（A11 仍 `>= 600`）——反向变异 features+AGENTS 同改 721 时 A12/A11 双绿（真实 720），偏离 OBS-006 原文「+ pytest 实测数」；修法 1 行（A11 改 `n_pass == _agents_expected_passed()`）+ AGENTS 三处同批说明。另 3×P2：A11 无 try/finally、.venv 下 A11 恒 exit 1 与 AGENTS「EXIT 0 验收」冲突、A1–A10 仍写真实数据目录（既有，AGENTS「harness 一律沙箱」仅 A11 成立）；1×P3：A12 模块数 `(\d{2})` 定长假设。安全面零发现（无 src/ 改动、无新依赖、无凭据面）。探针全落 cache/scratch/probe，真实数据仅只读比对。
+
+### Findings
+
+| # | Severity | Title | File:Line | Status |
+|:--|:--------|:------|:----------|:------|
+| HM-CL008-OBS-005 | 🟢→✅ | 包装形态 `env`/`command`/`sh -c` 不识别（文档化边界） | `tests/test_cl008_web_domain_guard.py:72-99`、`cli.py:1527` | Closed（5 形态判 False + 钉子变异转红） |
+| HM-CL008-OBS-006 | 🟢→✅ | A12 四同步无单一源等值校验 | `scripts/cl005-verify.py:520-560` | Closed（3 变异各自 FAIL）；计数轴残留 → FIX-1 |
+| HM-CL008-OBS-007 | 🟢→✅ | 历史 harness 触碰真实 `services.json` | `scripts/port-flag-verify.py:220-241` | Closed for A11（sha 前后一致 + 异常注入零污染） |
+| HM-CL008-OBS-008 | 🟢→✅ | A11 缺 xdist 抛 IndexError | `scripts/cl005-verify.py:488-513` | Closed（rc=4 → 可读 FAIL + 降级串行；真失败不误判） |
+| HM-CL011-FIX-1 | 🟡 **P1** | 用例数轴为文档↔文档，`pytest` 实测数未参与断言 | `scripts/cl005-verify.py:513`、`AGENTS.md:8` | **Open（必修：1 行 + AGENTS 一行）** |
+| HM-CL011-OBS-1 | 🟢 P2 | A11 沙箱无 `try/finally`，异常路径遗留目录 | `scripts/port-flag-verify.py:220-241` | 记录 |
+| HM-CL011-OBS-2 | 🟢 P2 | `.venv` 下 A11 恒 exit 1，与「harness EXIT 0 验收」冲突 | `AGENTS.md:9`、`cl005-verify.py:497` | 记录（装 xdist 或注明解释器） |
+| HM-CL011-OBS-3 | 🟢 P2 | A1–A10 仍读写真实数据目录（既有） | `scripts/port-flag-verify.py`（仅 `:224` 用 HS_DATA_DIR） | 记录（建议 `run()` 默认沙箱） |
+| HM-CL011-OBS-4 | 🟢 P3 | A12 模块数 `(\d{2})` 定长假设，100 模块时假 FAIL | `scripts/cl005-verify.py:540` 附近 | 记录（`\d{2,3}`） |
+
+### Tracking
+
+| Issue | Title | Severity | Priority | Status |
+|:------|:------|:--------|:--------|:------|
+| HM-CL008-OBS-005/006/007/008 | CL008 遗留四项 | 🟢 | P2/P3 | **4/4 Closed** |
+| HM-CL011-FIX-1 | 用例数轴须接 pytest 实测数 | 🟡 | P1 | Open（修后重审该行） |
+| HM-CL011-OBS-1/2/3/4 | 记录项 | 🟢 | P2/P3 | 记录 |
+
+- **Push**: **不推**——修后推。FIX-1 为 1 行断言接线 + AGENTS 一行说明，修后限定复审该行即可 `git push origin <修后 sha>:main`（勿用 `origin main`，勿搭车未审笔）；本报告笔只提交不推送。
