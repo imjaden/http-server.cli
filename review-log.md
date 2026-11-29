@@ -1509,3 +1509,41 @@ round-2 限定复审（范围严格按 v1.0 §六）。**SEC-001 闭合**：`_is
 | HM-CL009-OBS-014/015/016/017/018 | 🟢 记录项 | 🟢 | P2/P3 | 记录 |
 
 - **Push**: 建议 ops 推送 `28ba919` / `b6f7ddd` / `ca61cbd` 三笔（`git push origin ca61cbd:main`，勿用 `origin main`）；本报告笔随后单独推。
+
+## 2026-11-29 — Implementation audit: HTTP-SERVER-CL012（round-2 遗留 P2 文档面 + OBS-013 既有阻塞，限定复审）
+
+- **Reviewer**: Security Reviewer (review profile)
+- **Level**: L3（限定复审：只判 4 项 OBS/SEC 面，不通审整仓）
+- **Scope**: `654e2eb`（9 files, +77/−11；代码面 `server.py` / `dashboard.py` / `svc_state.py`）；基线 `origin/main = 17e55cf`；工作树 clean；ahead 1（未 push）
+- **Verdict**: ⚠️ **CONDITIONAL_PASS（修后推）**
+- **Score**: 84 / 100 (Rating: B+)
+- **Report**: `documents/review/http-server-cli-cl012-audit-v1.0-20261129.md`
+
+### Summary
+
+4 项判据 **3 闭 1 未闭**。OBS-013 闭合且为端到端实证：`POST /api/restart/58520` 从「90.0s 无响应」变为 **0.39s 返回**（`{"success":true,"new_port":8084}`），重启后 dashboard 仍 200/0.4ms 响应、开关复原（新端口单块 + `fingerprint=e0aca720`）；`grep -rn "_start_locked("` 仅 2 调用点、**均透传 `tail`**（含最易漏的幂等快径 `idempotent_only=True`）；CLI 面实测零变化（`hs -d` 仍 tail -f、rc=124 超时；`hs -d --json` 仍早退 rc=0），全仓 `manager.start(` 只有 `cli.py:369`（默认 True）与 `dashboard.py:403`（显式 False）。变异验证证明新用例非恒真：`tail=True` 时父进程存活且子进程 `tail -f …` 阻塞 ⇒ 用例会**挂起**（rc=124）而非失败（无超时保护，OBS-2）。SEC-004 闭合：自建探针实测三形态全部与文档一致（注释伪标签 True / `data-id` True / 无引号 False 且注入后 2 块），「不改正则」理由经 §2-17a ⑤ 佐证成立。OBS-015 闭合：以修前模块实测键集与规格逐键做差 = **恰 8 键**，与 `CHANGELOG.md:17` 点名完全一致（另「16 位」「仅转义 `</`」两项复算亦真）。**OBS-017 未闭（本批引入 1×P1）**：`features.md:98` 末句「漂移看 `running.fingerprint` 变化」与实现相反——`compute_fingerprint = sha256("version|port|pid")[:8]`（`svc_state.py:114-121`），源码内容不参与、重启即变，恰好把上轮 OBS-018「指纹含 pid ⇒ 非源码身份」写反，会致消费方每次重启误报漂移、真漂移失察；仓内无源码身份通道可替代。实测面：`715 passed` / `715 collected`（AGENTS/CHANGELOG/features 三处已同步）/ A12 四同步 PASS 22 模块 / port-flag 31/31 / TailGuard `1 passed in 0.92s`。探针全程 `HS_DATA_DIR` 沙箱，真实 `~/.http-server.cli` 零读写；变异跑孤儿 runner 已按 PID 精确回收。
+
+### Findings
+
+| # | Severity | Title | File:Line | Status |
+|:--|:--------|:------|:----------|:------|
+| HM-CL009-OBS-013 | 🟡→✅ | `/api/restart` tail -f 阻塞（修前 90s 无响应 → 修后 0.39s）+ 作用面仅 dashboard | `server.py:150,189-193,209-212,586`、`dashboard.py:403-405` | Closed（端口不保留子项仍为既有，未纳入本轮判据） |
+| HM-CL009-SEC-004 | 🟡→✅ | 三形态误判面描述与 `has_injected_block()` 实测一致，不改正则理由成立 | `svc_state.py:41-43,54-62`、设计件 `:132-143` | Closed |
+| HM-CL009-OBS-015 | 🟢→✅ | 「缺 8 键」= 与 §2-17a ② 实际差集（逐键复算）；16 位 / 仅转义 `</` 亦真 | `CHANGELOG.md:17` | Closed |
+| HM-CL012-FIX-1 | 🟡 **P1** | `features.md` 第 20 项末句把实例指纹当源码漂移通道（方向写反） | `features.md:98` | **Open（必修：一行 doc）** |
+| HM-CL012-OBS-2 | 🟢 P2 | 新用例失效模式为「挂起」而非「失败」，缺超时保护 | `tests/test_dashboard.py:245-283` | 记录（建议 `faulthandler.dump_traceback_later`） |
+| HM-CL012-OBS-3 | 🟢 P2 | 设计件误判面措辞：`<--` 漏 `!`、`data-id` 行留疑问句 | 设计件 `:136,137` | 记录（随下笔 docs） |
+| pre-existing | 🟢 | 设计件 `§3.2` 仍 `SCHEMA_VERSION = 1` v1 schema（CL010 只追加 §八）；§八「714 passed」为 CL010 轮历史记录（默认不改，待确认） | 设计件 `:51`、`:143` | 记录 |
+
+### Tracking
+
+| Issue | Title | Severity | Priority | Status |
+|:------|:------|:--------|:--------|:------|
+| HM-CL009-OBS-013 | dashboard 重启 tail -f 阻塞 | 🟡 | P1 | **Closed（实测 0.39s）** |
+| HM-CL009-SEC-004 | 误判面文档化 | 🟡 | P2 | **Closed（探针三形态一致）** |
+| HM-CL009-OBS-015 | CHANGELOG 键数口径 | 🟢 | P3 | **Closed（恰 8 键）** |
+| HM-CL009-OBS-017 | `stale` 语义对消费方明示 | 🟢 | P2 | **未闭 → 升级为 HM-CL012-FIX-1 (P1)** |
+| HM-CL012-FIX-1 | 指纹不得作源码漂移通道 | 🟡 | P1 | Open（修后重审） |
+| HM-CL009-OBS-014/018、CL012-OBS-2/3 | 记录项 | 🟢 | P2/P3 | 记录 |
+
+- **Push**: **不推**——修后推。先出 `docs@release:` 一笔改 `features.md:98`（FIX-1），随后 `git push origin <修后 sha>:main`（勿用 `origin main`，勿搭车未审笔）；本报告笔只提交不推送。
