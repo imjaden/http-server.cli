@@ -58,6 +58,10 @@ def has_injected_block(body: bytes) -> bool:
     False
     >>> has_injected_block(b'<script id="BOARD_SVC_STATE" type="application/json">{}</script>')
     True
+
+    已知误判面（有意保留，见设计件 §八「已知误判面」）：不覆盖无引号属性
+    ``<script id=BOARD_SVC_STATE>``；注释内的伪标签与 ``data-id=`` 会被判为已有块
+    （方向为「该注入却跳过」，可用性降级可见，不会产出重复块）。
     """
     return _BLOCK_TAG_RE.search(body) is not None
 

@@ -5,7 +5,7 @@ http-server（CLI `hs`，PyPI `http-server-cli`）：本地静态预览 + 服务
 ## Always Do
 
 - 提交一律 path-scoped，禁 `git add -A`：`git add <path> && git commit -q -m "<type>@<scope>: <subject>" --only -- <path>`；subject 形如 `fix@cli:` / `test@verify:` / `docs@release:` / `audit@review:`，闭环笔尾追 `(HTTP-SERVER-CLNNN)`。
-- 改完跑全量测试：`.venv/bin/python -m pytest tests/ -q`，期望 `714 passed`（`--collect-only` 同数；数字变动同批改本行）。
+- 改完跑全量测试：`.venv/bin/python -m pytest tests/ -q`，期望 `715 passed`（`--collect-only` 同数；数字变动同批改本行）。
 - 动 web / registry / 端口面必跑对应 harness，以 EXIT 0 为验收：`python3 scripts/port-flag-verify.py`、`scripts/port-residual-verify.py`、`scripts/cl0NN-verify.py`。
 - harness 一律 `HS_DATA_DIR` 沙箱，禁读写真实 `~/.http-server.cli`。
 - 版本号四处同步再发布：`CHANGELOG.md` / `features.md` / `http-server.cli.spec.yaml` / `documents/*-design-v*.md`。

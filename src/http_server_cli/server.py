@@ -146,9 +146,13 @@ class ServerManager:
     def start(self, path: Optional[str] = None, open_browser: bool = False,
               daemon: bool = False, foreground: bool = False, json: bool = False,
               url_only: bool = False, index_page: Optional[str] = None,
-              port: Optional[int] = None, inject_svc_state: bool = False) -> Optional[bool]:
+              port: Optional[int] = None, inject_svc_state: bool = False,
+              tail: bool = True) -> Optional[bool]:
         """
         启动 HTTP 服务。
+
+        `tail=False` 时 `daemon` 模式**不**进入 `tail -f`（供 dashboard 等无终端调用方使用，
+        CL012 OBS-013：否则单线程 HTTPServer 的请求处理线程被永久阻塞）。
 
         返回值契约（D14）：True = 成功（含幂等命中 / JSON / URL / daemon 各模式）；
                             False = 运行期失败（CLI 层据此 exit 1）；端口越界抛 UsageError（CLI 层 exit 2）。
@@ -185,7 +189,8 @@ class ServerManager:
                 return self._start_locked(abs_path, index_page, open_browser, daemon,
                                           foreground, json, url_only, port,
                                           idempotent_only=True,
-                                          inject_svc_state=inject_svc_state)
+                                          inject_svc_state=inject_svc_state,
+                                          tail=tail)
             else:
                 # 超时/重试仍被占：先做 `-p` 纯语法校验（用法错误优先于「正在启动」，F-1③）
                 if port is not None and (port < 1024 or port > 65535):
@@ -203,7 +208,8 @@ class ServerManager:
         try:
             return self._start_locked(abs_path, index_page, open_browser, daemon,
                                       foreground, json, url_only, port,
-                                      inject_svc_state=inject_svc_state)
+                                      inject_svc_state=inject_svc_state,
+                                      tail=tail)
         finally:
             release_start_lock(lockfile)
 
@@ -276,7 +282,8 @@ class ServerManager:
 
     def _start_locked(self, abs_path: str, index_page, open_browser: bool, daemon: bool,
                       foreground: bool, json: bool, url_only: bool, port,
-                      idempotent_only: bool = False, inject_svc_state: bool = False):
+                      idempotent_only: bool = False, inject_svc_state: bool = False,
+                      tail: bool = True):
         """临界区主体（CL005 D3.5）：持锁执行 —— 幂等判定 / -p 校验 / 启动 / 登记 / 信息块 /
         daemon tail / foreground 长阻塞；`finally` 由 `start()` 负责释放锁。
 
@@ -576,7 +583,7 @@ class ServerManager:
         if url_only:
             return True  # URL mode skips interactive behavior
 
-        if daemon:
+        if daemon and tail:
             eprint(f'Press Ctrl+C to stop log tail, service still running in background', '🔄')
             try:
                 subprocess.run(['tail', '-f', log_path])

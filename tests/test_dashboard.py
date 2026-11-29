@@ -242,6 +242,47 @@ class TestHandlerBehavior:
         DashboardHandler.manager = mgr
         assert DashboardHandler.manager is mgr
 
+class TestRestartTailGuard:
+    """CL012 OBS-013：dashboard 侧启动必须 tail=False，否则单线程 HTTPServer 被 tail -f 永久阻塞。"""
+
+    def test_daemon_start_with_tail_false_returns_promptly(self, monkeypatch, tmp_path):
+        """tail=False ⇒ start() 立刻返回（不 tail -f），且服务最终在监听、可被回收。"""
+        import time
+
+        from http_server_cli.server import ServerManager
+        from http_server_cli.utils import is_port_in_use
+
+        monkeypatch.setenv('HS_DATA_DIR', str(tmp_path / 'data'))
+        site = tmp_path / 'site'
+        site.mkdir()
+        (site / 'index.html').write_text('<html><body>x</body></html>', encoding='utf-8')
+
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+        probe.close()
+
+        manager = ServerManager()
+        t0 = time.time()
+        ok = manager.start(path=str(site), daemon=True, tail=False, port=port)
+        elapsed = time.time() - t0
+        try:
+            assert ok is True
+            # 关键断言：tail=False 时 start() 不得阻塞（tail -f 会让它永不返回）
+            assert elapsed < 5.0, f'tail=False 仍阻塞 {elapsed:.1f}s（tail -f 未关闭）'
+            for _ in range(50):                       # 后台服务异步 bind，最多等 5s
+                if is_port_in_use(port):
+                    break
+                time.sleep(0.1)
+            assert is_port_in_use(port), '服务应已在监听'
+        finally:
+            manager.kill(arg=str(port))
+            for _ in range(30):
+                if not is_port_in_use(port):
+                    break
+                time.sleep(0.1)
+
+
 class TestDaemonMode:
     def test_daemon_mode_subprocess(self, monkeypatch):
         """daemon 模式通过子进程启动（不 hang）；子进程数据目录隔离 + **测试自身回收**（O11：不留孤儿/不留真实数据目录残留）"""

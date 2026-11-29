@@ -301,3 +301,5 @@ class TestPlumbing:
 
         assert fake.kwargs['inject_svc_state'] is True
         assert fake.kwargs['index_page'] == 'sub/x.html'
+        # CL012 OBS-013：必须显式关闭 tail -f，否则单线程 HTTPServer 被永久阻塞
+        assert fake.kwargs['tail'] is False

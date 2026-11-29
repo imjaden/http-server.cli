@@ -14,10 +14,10 @@
 - **目录请求 `AttributeError: index_pages`（Python ≤3.11）** — `send_head` 目录分支直接读 `self.index_pages`，而该属性是 Python 3.12 才引入的 stdlib 类属性；3.9/3.11 下 `GET /dir/` 抛异常。改为「实例 index_page + 标准索引名」自拼候选列表，`test_directory_request_injects_index` 固化回归
 - **SEC-001 幂等判据用子串（round-2 复审，首轮 P0）** — 旧实现 `BLOCK_ID in body`：消费方页面按 §5 接 `getElementById("BOARD_SVC_STATE")` 后即被判「已有块」⇒ 注入归 0 且无告警（H1 在真实接入后必失效）。改为块标签本体正则 `has_injected_block()`（`<script[^>]*\bid\s*=\s*["']BOARD_SVC_STATE["']`，大小写不敏感）；新增两条回归（页面 JS 引用 id / HTML 注释提及 id 均仍注入）
 - **SEC-002 dashboard 重启丢注入开关** — `/api/restart` 走 `manager.start(path, daemon, json)` 未透传 `inject_svc_state`（`index_page` 同样丢），重启即静默退回默认态。改为从**重启前 registry 条目**复原两参数（`registry.remove` 之后 find 已为空，故用函数入口的 `entry`），`test_dashboard_restart_restores_flag` 固化
-- **SEC-003 schema 与 §2-17a ② 缺口** — 首轮只落转交件 §2.3 最小集（缺 6 键、指纹 16 位、仅转义 `</` 序列）。按 C1/C2 裁定补齐全键集并 `SCHEMA_VERSION=2`；`fingerprint` 收 8 位；JSON 内**所有 `<` 转义为 \u003c**（§2-17a ⑥，比只转义 `</` 更严），`JSON.parse` 侧原样还原
+- **SEC-003 schema 与 §2-17a ② 缺口** — 首轮只落转交件 §2.3 最小集：相对 §2-17a ② 缺 8 键（`uptime_h` / `rss_mb` / `mem_pct` / `running.fingerprint` / `source` / `stale` / `stale_reason` / `restart_cmd`）、指纹 16 位、仅转义 `</` 序列。按 C1/C2 裁定补齐全键集并 `SCHEMA_VERSION=2`；`fingerprint` 收 8 位；JSON 内**所有 `<` 转义为 \u003c**（§2-17a ⑥，比只转义 `</` 更严），`JSON.parse` 侧原样还原
 
 ### Notes
-- 四同步：`__init__.__version__=1.6.0`(2026-11-28) / 本节 / `http-server.cli.spec.yaml version: 1.6.0` / `features.md 22 个测试模块，714 个测试用例`；全量 `714 passed`
+- 四同步：`__init__.__version__=1.6.0`(2026-11-28) / 本节 / `http-server.cli.spec.yaml version: 1.6.0` / `features.md 22 个测试模块，715 个测试用例`；全量 `715 passed`
 
 ## 1.5.1 (2026-10-15)
 
