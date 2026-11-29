@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import sys
 import time
 
@@ -217,21 +218,26 @@ def a10():
 
 
 def a11():
-    run(['web', 'remove', 'cl003-demo'])
-    out, err, rc = run(['web', 'add', 'cl003-demo', '--cmd', 'true', '--port', '9001'])
-    out2, err2, rc2 = run(['web', 'cl003-demo', '--no-probe', '--json'])
+    # CL011 ②: 全程 HS_DATA_DIR 沙箱 —— 旧实现直写真实 ~/.http-server.cli/services.json，
+    #         harness 中断会留 cl003-demo 残留条目（A13 残留检查也会误报）
+    sandbox = tempfile.mkdtemp(prefix='hs_pf_a11_')
+    env = dict(os.environ, HS_DATA_DIR=sandbox)
+    run(['web', 'remove', 'cl003-demo'], env=env)
+    out, err, rc = run(['web', 'add', 'cl003-demo', '--cmd', 'true', '--port', '9001'], env=env)
+    out2, err2, rc2 = run(['web', 'cl003-demo', '--no-probe', '--json'], env=env)
     eff = ''
     try:
         eff = json.loads(out2)['data'].get('cmd_effective', '')
     except Exception:
         eff = out2[:80]
     check('A11', '--port 9001' in eff, '`web cl003-demo --json` cmd_effective=%r' % eff)
-    o3, _, _ = run(['web', 'show', 'cl003-demo', '--json'])
+    o3, _, _ = run(['web', 'show', 'cl003-demo', '--json'], env=env)
     ok3 = '9001' in o3
     check('A11-b', ok3, '`web show --json` 含端口 9001=%s' % ok3)
-    run(['web', 'remove', 'cl003-demo'])
-    o4, _, _ = run(['web', 'list', '--json'])
-    check('A11-c', 'cl003-demo' not in o4, '清理：web remove 后列表无 cl003-demo')
+    run(['web', 'remove', 'cl003-demo'], env=env)
+    o4, _, _ = run(['web', 'list', '--json'], env=env)
+    shutil.rmtree(sandbox, ignore_errors=True)
+    check('A11-c', 'cl003-demo' not in o4, '清理：web remove 后列表无 cl003-demo（沙箱 %s）' % os.path.basename(sandbox))
 
 
 def a12():

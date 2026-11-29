@@ -485,12 +485,29 @@ def a10_legacy_harness():
         '｜FAIL 明细: %s' % ' | '.join(l for r in out for l in r[3]) if not ok else ''))
 
 
+def _run_pytest(args, timeout=900):
+    """跑 pytest 并返回 (rc, 末行摘要, stderr 尾)。stdout 空时**不抛 IndexError**（CL011 ④）。"""
+    p = subprocess.run([sys.executable, '-m', 'pytest', 'tests/', '-q'] + args,
+                       capture_output=True, text=True, timeout=timeout, cwd=ROOT)
+    lines = [l for l in p.stdout.strip().splitlines() if l.strip()]
+    summary = [l for l in lines if 'passed' in l or 'failed' in l or 'error' in l]
+    txt = (summary or lines or ['(pytest 无输出)'])[-1]
+    return p.returncode, txt, (p.stderr or '').strip()
+
+
 def a11_full_pytest():
-    p = subprocess.run([sys.executable, '-m', 'pytest', 'tests/', '-q', '-n', '4'],
-                       capture_output=True, text=True, timeout=900, cwd=ROOT)
-    last = [l for l in p.stdout.strip().splitlines() if 'passed' in l or 'failed' in l]
-    txt = last[-1] if last else p.stdout.strip().splitlines()[-1]
-    import re
+    # CL011 ④：缺 pytest-xdist 时 `-n 4` 让 pytest 以 exit 4/2 退出且 stdout 可能为空，
+    #          旧实现 `splitlines()[-1]` 直接 IndexError（harness 崩溃而非 FAIL）。改为判定后降级 -n 0。
+    rc, txt, err = _run_pytest(['-n', '4'])
+    if rc != 0 and ('unrecognized arguments' in err or 'xdist' in err.lower()
+                    or 'no module named' in err.lower()):
+        rc0, txt0, err0 = _run_pytest([])          # 降级：无 xdist 也能给结论
+        check('A11', False,
+              '缺 pytest-xdist ⇒ 已降级串行重跑：%s（err=%s）' % (txt0[:100], err0[-120:]))
+        return
+    if rc != 0 and txt == '(pytest 无输出)':
+        check('A11', False, '全量 pytest 无输出且 rc=%s（err=%s）' % (rc, err[-160:]))
+        return
     m = re.search(r'(\d+) passed', txt)
     f = re.search(r'(\d+) failed', txt)
     n_pass = int(m.group(1)) if m else 0
@@ -500,27 +517,58 @@ def a11_full_pytest():
 
 # ── A12 四同步 ──────────────────────────────────────────
 
+def _pkg_version():
+    """包版本单一真源：`src/http_server_cli/__init__.py` 的 `__version__`（CL011 ①）。"""
+    m = re.search(r"^__version__\s*=\s*'([^']+)'",
+                  Path(ROOT, 'src/http_server_cli/__init__.py').read_text(encoding='utf-8'), re.M)
+    return m.group(1) if m else ''
+
+
+def _agents_expected_passed():
+    """`AGENTS.md` 里声明的全量用例数（本仓唯一「期望数」真源）。"""
+    m = re.search(r'期望 `(\d+) passed`', Path(ROOT, 'AGENTS.md').read_text(encoding='utf-8'))
+    return int(m.group(1)) if m else 0
+
+
 def a12_sync():
-    o, e, rc = hs(['version'])
-    # CL008 SEC-003：白名单改正则化（历史版本枚举每轮上移即断链；正则后一次性消除漂移）
-    ver_ok = bool(re.search(r'v\d+\.\d+\.\d+', o))
+    """A12 四同步 —— CL011 ①：从「各自正则能命中」升级为**与 `__version__` 单源等值交叉断言**。
+
+    旧实现只验「能匹配到 x.y.z / 任意两位数模块数」，版本或计数写错也照样 PASS
+    （CL008 SEC-003 的正则化解决了漂移，但没解决"写错"）。现改为逐项等值：
+    `hs version` / CHANGELOG 标题 / spec.yaml version 必须 == `__version__`；
+    `features.md` 的模块数与用例数必须 == `git ls-files` 模块数 与 `AGENTS.md` 期望数。
+    """
+    ver = _pkg_version()
+    ver_ok = bool(ver) and ('v' + ver) in hs(['version'])[0]
+
     ch = Path(ROOT, 'CHANGELOG.md').read_text(encoding='utf-8')
-    chg_ok = '## 1.4.1 (2026-09-23)' in ch and '目录级启动锁' in ch
+    chg_ok = bool(ver) and ('## %s (' % ver) in ch
+
     feat = Path(ROOT, 'features.md').read_text(encoding='utf-8')
-    # CL008 SEC-003：测试规模计数改正则（原枚举 17/605、18/630、19/650 已随批次上移）
-    feat_ok = bool(re.search(r'\d{2} 个测试模块，\d{3} 个测试用例', feat))
     ls = subprocess.run(['git', 'ls-files', 'tests/test_*.py'], cwd=ROOT,
                         capture_output=True, text=True).stdout.split()
     n_mod = len(set(ls))
+    fm = re.search(r'(\d{2}) 个测试模块，([\d,]+) 个测试用例', feat)
+    feat_mod = int(fm.group(1)) if fm else -1
+    feat_cases = int(fm.group(2).replace(',', '')) if fm else -1
+    n_expected = _agents_expected_passed()
+    feat_ok = (feat_mod == n_mod) and (n_expected > 0) and (feat_cases == n_expected)
+
     spec = Path(ROOT, 'http-server.cli.spec.yaml').read_text(encoding='utf-8')
-    spec_ok = bool(re.search(r'^version: \d+\.\d+\.\d+', spec, re.M)) and ('lifecycle-07' in spec) and ('lifecycle-08' in spec) and ('cli-06' in spec)
+    sm = re.search(r'^version:\s*(\S+)\s*$', spec, re.M)
+    spec_ok = (bool(sm) and sm.group(1) == ver
+               and ('lifecycle-07' in spec) and ('lifecycle-08' in spec) and ('cli-06' in spec))
+
     rd = Path(ROOT, 'README.md').read_text(encoding='utf-8')
     rdz = Path(ROOT, 'README.zh.md').read_text(encoding='utf-8')
     readme_ok = ('Exit codes (CL005)' in rd) and ('退出码（CL005）' in rdz)
+
     n_pass = sum([ver_ok, chg_ok, feat_ok, spec_ok, readme_ok])
-    check('A12', n_pass == 5 and n_mod >= 17,
-          '四同步：version=%s CHANGELOG=%s features=%s spec=%s README=%s 测试模块数=%d'
-          % (ver_ok, chg_ok, feat_ok, spec_ok, readme_ok, n_mod))
+    check('A12', n_pass == 5,
+          '四同步（单源 ver=%s）：version=%s CHANGELOG=%s features=%s(模块 %d/%d, 用例 %d/%d) '
+          'spec=%s README=%s'
+          % (ver or '?', ver_ok, chg_ok, feat_ok, feat_mod, n_mod, feat_cases, n_expected,
+             spec_ok, readme_ok))
 
 
 # ── A13 残留 0 ──────────────────────────────────────────

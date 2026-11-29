@@ -17,7 +17,7 @@
 - **SEC-003 schema 与 §2-17a ② 缺口** — 首轮只落转交件 §2.3 最小集：相对 §2-17a ② 缺 8 键（`uptime_h` / `rss_mb` / `mem_pct` / `running.fingerprint` / `source` / `stale` / `stale_reason` / `restart_cmd`）、指纹 16 位、仅转义 `</` 序列。按 C1/C2 裁定补齐全键集并 `SCHEMA_VERSION=2`；`fingerprint` 收 8 位；JSON 内**所有 `<` 转义为 \u003c**（§2-17a ⑥，比只转义 `</` 更严），`JSON.parse` 侧原样还原
 
 ### Notes
-- 四同步：`__init__.__version__=1.6.0`(2026-11-28) / 本节 / `http-server.cli.spec.yaml version: 1.6.0` / `features.md 22 个测试模块，715 个测试用例`；全量 `715 passed`
+- 四同步：`__init__.__version__=1.6.0`(2026-11-28) / 本节 / `http-server.cli.spec.yaml version: 1.6.0` / `features.md 22 个测试模块，720 个测试用例`；全量 `720 passed`
 
 ## 1.5.1 (2026-10-15)
 

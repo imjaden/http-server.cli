@@ -69,6 +69,34 @@ class TestIsHsCmd:
     def test_unrelated_basename(self):
         assert cli._is_hs_cmd('/usr/bin/hsync /tmp/site') is False
 
+    # ── CL011 ③：包装形态边界固化（此前仅文档声明、无用例）──
+
+    def test_command_wrapper_not_recognized(self):
+        """`command hs …` 不识别（首 token 是 command）"""
+        assert cli._is_hs_cmd('command hs /tmp/site -o') is False
+
+    def test_env_with_assignments_not_recognized(self):
+        """`env FOO=1 hs …` 不识别（首 token 是 env，且后续是赋值）"""
+        assert cli._is_hs_cmd('env HS_LANG=cn hs /tmp/site -o') is False
+
+    def test_sudo_and_nohup_wrappers_not_recognized(self):
+        assert cli._is_hs_cmd('sudo hs /tmp/site -o') is False
+        assert cli._is_hs_cmd('nohup hs /tmp/site -o') is False
+
+    def test_bash_lc_wrapper_not_recognized(self):
+        """`bash -lc 'hs …'` 不识别（同 sh -c 一类）"""
+        assert cli._is_hs_cmd("bash -lc 'hs /tmp/site -o'") is False
+
+    def test_docstring_declares_the_three_wrapper_forms(self):
+        """文档-代码一致性钉子：docstring 必须显式列出 env / command / sh -c 三种不识别形态。
+
+        这三个形态是「有意不识别」的边界，一旦有人改了实现却漏改说明（或反之），
+        本用例会红 —— 防止边界悄悄漂移。
+        """
+        doc = cli._is_hs_cmd.__doc__ or ''
+        for form in ('env hs', 'command hs', 'sh -c'):
+            assert form in doc, f'docstring 缺包装形态声明: {form}' 
+
 
 # ── A2：add 防呆 ─────────────────────────────────────
 
