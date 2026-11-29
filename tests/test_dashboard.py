@@ -263,9 +263,14 @@ class TestRestartTailGuard:
         probe.close()
 
         manager = ServerManager()
-        t0 = time.time()
-        ok = manager.start(path=str(site), daemon=True, tail=False, port=port)
-        elapsed = time.time() - t0
+        import faulthandler
+        watchdog = faulthandler.dump_traceback_later(30, exit=True)  # 变异/回归时挂起 ⇒ 30s 带栈退出
+        try:
+            t0 = time.time()
+            ok = manager.start(path=str(site), daemon=True, tail=False, port=port)
+            elapsed = time.time() - t0
+        finally:
+            faulthandler.cancel_dump_traceback_later()
         try:
             assert ok is True
             # 关键断言：tail=False 时 start() 不得阻塞（tail -f 会让它永不返回）
