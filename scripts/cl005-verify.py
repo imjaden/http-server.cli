@@ -495,16 +495,50 @@ def _run_pytest(args, timeout=900):
     return p.returncode, txt, (p.stderr or '').strip()
 
 
+def _has_xdist(py_exe):
+    """解释器是否具备 pytest-xdist（A11 OBS-2：`.venv` 默认没有，需自动挑选带 xdist 的解释器）。"""
+    try:
+        return subprocess.run([py_exe, '-c', 'import xdist'], cwd=ROOT,
+                              capture_output=True, text=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _xdist_python():
+    """优先带 xdist 的解释器候选：HS_VERIFY_PY → py3.12 → sys.executable。"""
+    candidates = []
+    if os.environ.get('HS_VERIFY_PY'):
+        candidates.append(os.environ['HS_VERIFY_PY'])
+    candidates.append('/opt/homebrew/Caskroom/miniconda/base/envs/py3.12/bin/python3.12')
+    candidates.append(sys.executable)
+    for exe in candidates:
+        if exe and os.path.exists(exe) and _has_xdist(exe):
+            return exe
+    return ''
+
+
 def a11_full_pytest():
     # CL011 ④：缺 pytest-xdist 时 `-n 4` 让 pytest 以 exit 4/2 退出且 stdout 可能为空，
-    #          旧实现 `splitlines()[-1]` 直接 IndexError（harness 崩溃而非 FAIL）。改为判定后降级 -n 0。
-    rc, txt, err = _run_pytest(['-n', '4'])
-    if rc != 0 and ('unrecognized arguments' in err or 'xdist' in err.lower()
-                    or 'no module named' in err.lower()):
-        rc0, txt0, err0 = _run_pytest([])          # 降级：无 xdist 也能给结论
+    #          旧实现 `splitlines()[-1]` 直接 IndexError（harness 崩溃而非 FAIL）。
+    # CL011 FIX-1：断言从 `n_pass >= 600` 改为 **n_pass == AGENTS 期望数**（三处单源同轴）。
+    # CL011 OBS-2：自动挑选带 xdist 的解释器，避免 `.venv` 下 A11 恒 FAIL 与「harness EXIT 0」冲突。
+    n_expected = _agents_expected_passed()
+    py = _xdist_python()
+    if not py:
+        rc, txt, err = _run_pytest([])
         check('A11', False,
-              '缺 pytest-xdist ⇒ 已降级串行重跑：%s（err=%s）' % (txt0[:100], err0[-120:]))
+              '所有解释器均缺 pytest-xdist ⇒ 已串行复跑：%s（请在 .venv 安装 pytest-xdist 或用 py3.12）'
+              % txt[:100])
         return
+
+    def _run_with(exe, args):
+        p = subprocess.run([exe, '-m', 'pytest', 'tests/', '-q'] + args, cwd=ROOT,
+                           capture_output=True, text=True, timeout=900)
+        lines = [l for l in p.stdout.strip().splitlines() if l.strip()]
+        summary = [l for l in lines if 'passed' in l or 'failed' in l or 'error' in l]
+        return p.returncode, (summary or lines or ['(pytest 无输出)'])[-1], (p.stderr or '').strip()
+
+    rc, txt, err = _run_with(py, ['-n', '4'])
     if rc != 0 and txt == '(pytest 无输出)':
         check('A11', False, '全量 pytest 无输出且 rc=%s（err=%s）' % (rc, err[-160:]))
         return
@@ -512,7 +546,11 @@ def a11_full_pytest():
     f = re.search(r'(\d+) failed', txt)
     n_pass = int(m.group(1)) if m else 0
     n_fail = int(f.group(1)) if f else 0
-    check('A11', n_fail == 0 and n_pass >= 600, '全量 pytest：%s' % txt[:120])
+    ok = (n_fail == 0) and (n_expected > 0) and (n_pass == n_expected)
+    check('A11', ok,
+          '全量 pytest（%s -n 4）：%s｜实测 %d / AGENTS 期望 %d'
+          % (os.path.basename(os.path.dirname(os.path.dirname(py))) or py, txt[:90],
+             n_pass, n_expected))
 
 
 # ── A12 四同步 ──────────────────────────────────────────
