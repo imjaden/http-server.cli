@@ -1,15 +1,15 @@
 ---
-title: Handoff - ops/20260827_092000_c
-date: 2026-10-16
-source_session: 20260827_092000_cb9789
-generated_by: hermes-0.21.3
-topic: daily-tracker
+title: Handoff - http-server.cli/ops
+date: 2026-11-30
+source_session: local-a5a8dc964046aa8dca91db95c892ab16e1af5f4dc8c257881a9902af9977090d
+generated_by: hermes-0.23.1
+topic: http-server.cli
 type: handoff
 version: 1.0
 author: ops
-summary: HTTP-SERVER-CL008 全闭环：round-1 82/B 三项 SEC 修复→round-2 PASS 96/A，已 push，origin/mai
-next: 要开 CL009 时告知方式（派发 1A / 直接改源码）；要发 PyPI 说一句，我先 dry-run 核 METAD
-risk: PyPI 线上仍 1.1.0（本地 1.5.1 积压，你定暂不发布）。CL009（OBS-005~008）仅登记未执行。
+summary: CL009–CL012 四条闭环全部完成，台账无待办。CL012 修 dashboard 重启被 `tail -f` 阻塞（90s→0.39s）；CL011 加
+next: "统一派发步骤名为 `audit`，消除台账噪音；下轮 harness 打磨补 `OBS-1` 中断验证；`.venv` "
+risk: 两项非阻塞：`hm loop` 提示 `audit-rereview` 步骤名不在白名单（cosmetic，属 herm
 ---
 
 # Handoff: http-server-ops
@@ -17,45 +17,56 @@ risk: PyPI 线上仍 1.1.0（本地 1.5.1 积压，你定暂不发布）。CL009
 📌 语义摘要
 
 **已完成**
-HTTP-SERVER-CL008 全闭环：round-1 82/B 三项 SEC 修复→round-2 PASS 96/A，已 push，origin/main==HEAD==3d1b8f1，工作树干净、691 测试全绿。hm loop 编号残留清零。经验落 http-server-ops skill。
+CL009–CL012 四条闭环全部完成，台账无待办。CL012 修 dashboard 重启被 `tail -f` 阻塞（90s→0.39s）；CL011 加固 harness：A12 单源等值断言、A11 沙箱、`_is_hs_cmd` 边界用例、缺 xdist 兜底。均经复审（CL012 84/B+、CL011 88/B+）修后推送。
+
 **未完成**
-PyPI 线上仍 1.1.0（本地 1.5.1 积压，你定暂不发布）。CL009（OBS-005~008）仅登记未执行。归档 CL001 双登记未清理。
+两项非阻塞：`hm loop` 提示 `audit-rereview` 步骤名不在白名单（cosmetic，属 hermes-manager，跨仓只登记）；`OBS-1` 未做 port-flag 真中断残留验证（以 sha256 一致 + rmtree 作等价证据）。
+
 **下一步建议**
-要开 CL009 时告知方式（派发 1A / 直接改源码）；要发 PyPI 说一句，我先 dry-run 核 METADATA 再上传。
+统一派发步骤名为 `audit`，消除台账噪音；下轮 harness 打磨补 `OBS-1` 中断验证；`.venv` 可选装 `pytest-xdist`（现自动挑 py3.12，非必需）。
 
 ## 目标
-按新式编号规范修正 `hm loop list` 中两个任务项的编号
+理解文档 /Users/jadenli/CodeSpace/hermes-manager/documents/handoff/20261109-to-http-server.cli-agents-md-feedback-pointer-prompt.md
 
 ## 输入
 - profile: ops
-- session: 20260827_092000_cb9789
-- 消息数: 83
+- session: local-a5a8dc964046aa8dca91db95c892ab16e1af5f4dc8c257881a9902af9977090d
+- 消息数: 152
 
 ## 输出 / 关键路径
-- /Users/jadenli/CodeSpace/daily-tracker
+- /Users/jadenli/CodeSpace/hermes-manager/skills-governance/cli-args-reference.md
 - /Users/jadenli/CodeSpace/http-server.cli
-- /Users/jadenli/CodeSpace/www.jaden.tech
-- ~/.http-server.cli/services.json
-- ~/.local/bin/review
+- /Users/jadenli/CodeSpace/http-server.cli/AGENTS.md
+- /Users/jadenli/CodeSpace/http-server.cli/CHANGELOG.md
+- /Users/jadenli/CodeSpace/http-server.cli/documents/http-server-cl009-svc-state-injection-design-v1.0…
+- /Users/jadenli/CodeSpace/http-server.cli/documents/review/http-server-cli-cl009-audit-r2-v1.0-202611…
+- /Users/jadenli/CodeSpace/http-server.cli/documents/review/http-server-cli-cl009-audit-v1.0-20261128.…
+- /Users/jadenli/CodeSpace/http-server.cli/features.md
+- /Users/jadenli/CodeSpace/http-server.cli/http-server.cli.spec.yaml
+- /Users/jadenli/CodeSpace/http-server.cli/src/http_server_cli/__init__.py
 
 ## 边界
-- started: 1787793600.177889, messages: 83
+- started: 1794206945.880614, messages: 152
 
 ## 确认点（历史输入, 非待办）
-- · 待决策（请在澄清检查点给字母选项 + 推荐）：
-- ❌ 未识别参数: --domain jaden.local
-- R3 引爆点是本人本次升级：CL007（commit d0717a6，2026-10-13）把写命令未知 flag 改为 fail-closed
-- ⇒ exit 2 且无副作用 ⇒ 服务根本没起。CL003 D6 旧口径下未知参数仅 stderr 告警放行，
-- · 沙箱 E2E（HS_DATA_DIR 隔离，未动真注册表）：
+- 全采推荐, 等待指示实施；收工
+- - 用户使用中文；回话规范：首行时间锚、结论先行、四段式（结论 / 可复跑验证 / 时间线或待处置 / 记账）、降噪；真源 `~/CodeSpace/hermes-manager/skills-gov…
+- 20. 用户「全采推荐, 等待指示实施；收工」→ WRITE `cache/draft/TODO-20261128.md` 记录 C1/C2 与 P0/P1，标注「等待指示实施」；VERIFY `gi…
+- 26. PATCH `cache/draft/TODO-20261129.md` — OBS-005~008 改绑 **CL011**（仍未开工）、CL009 落完成节、CL010 写成合规条目形态；…
+- 43. WAIT — 日志 `[2026-11-29 16:48:44] HTTP-SERVER-CL010 audit-rereview 启动；等待 review 通道空闲` → `review 通…
 
 ## 权限
 - [无]
 
 ## 来源
-- (无)
+- d4524be docs@agents: point to shared feedback spec
+- a27474a docs@agents: declare AGENTS.md as single h
+- 1e020a8 docs@handoff: auto generate ops handoff do
+- cc8f65b docs@agents: restructure to three-tier ske
+- 28ba919 feat@cli: SVC_STATE 注入钩子 --inject-svc-stat
 
 ## 下一步清单
 1. 真值见 live draft 待办节（cache/draft/TODO-YYYYMMDD.md · 入口页机器段）
 
 ## 建议技能
-box, daily-tracker, git-commit, references, scripts
+agents, hermes-agent, references, scripts
