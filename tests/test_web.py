@@ -678,3 +678,191 @@ class TestWebCliRunDomain:
             _COMMANDS['web'](None, ['a'])
         cmd_line = mock_run.call_args.args[0]
         assert cmd_line == 'echo a'
+
+
+# ── CL014: 同 cmd 判重 / 近名 warning / URL 推断 / duplicates 聚合 ──
+
+from http_server_cli.services import (      # noqa: E402  (CL014 辅助函数)
+    normalize_cmd, normalize_name_key, find_cmd_duplicate,
+    find_near_names, duplicates_report, infer_url_from_cmd,
+)
+
+
+class TestDedupeHelpers:
+    """判重口径的纯函数（归一化语义是契约，单独钉住）"""
+
+    def test_normalize_cmd_collapses_whitespace(self):
+        assert normalize_cmd('  dk   server  start ') == 'dk server start'
+
+    def test_normalize_cmd_drops_open_flags(self):
+        # `-o` / `-d` 只影响开浏览器方式，不改变「是不是同一条命令」
+        assert normalize_cmd('hs /x -i index.html -o') \
+            == normalize_cmd('hs /x -i index.html -d') \
+            == 'hs /x -i index.html'
+
+    def test_normalize_cmd_keeps_token_order(self):
+        # 保序：参数字序不同不算同一条命令
+        assert normalize_cmd('hs /x -i a.html') != normalize_cmd('hs /x a.html -i')
+
+    def test_normalize_name_key(self):
+        assert normalize_name_key('Daily.Checker') == normalize_name_key('daily-checker') \
+            == normalize_name_key('daily_checker') == 'dailychecker'
+
+    def test_find_cmd_duplicate_excludes_self(self):
+        svcs = [{'name': 'a', 'cmd': 'echo a'}, {'name': 'b', 'cmd': 'echo b'}]
+        assert find_cmd_duplicate(svcs, 'echo   a') == 'a'
+        assert find_cmd_duplicate(svcs, 'echo a', exclude_name='a') is None
+        assert find_cmd_duplicate(svcs, 'echo z') is None
+
+    def test_find_near_names(self):
+        svcs = [{'name': 'daily-checker', 'cmd': 'x'}, {'name': 'other', 'cmd': 'y'}]
+        assert find_near_names(svcs, 'daily.checker') == ['daily-checker']
+        assert find_near_names(svcs, 'daily-checker') == []      # 排除自身
+
+    def test_duplicates_report_empty(self):
+        svcs = [{'name': 'a', 'cmd': 'echo a'}, {'name': 'b', 'cmd': 'echo b'}]
+        assert duplicates_report(svcs) == []
+
+    def test_duplicates_report_both_kinds(self):
+        svcs = [{'name': 'dk', 'cmd': 'dk start'},
+                {'name': 'daily.checker', 'cmd': 'dk start'},
+                {'name': 'daily_checker', 'cmd': 'other'}]
+        rep = duplicates_report(svcs)
+        keys = {d['key']: d['names'] for d in rep}
+        assert keys == {'dk start': ['daily.checker', 'dk'],
+                        'name:dailychecker': ['daily.checker', 'daily_checker']}
+
+    def test_infer_url_from_cmd(self):
+        assert infer_url_from_cmd('x -p 8080', 'jaden.local') == 'http://jaden.local:8080/'
+        assert infer_url_from_cmd('x --port=8081') == 'http://localhost:8081/'
+        assert infer_url_from_cmd('x --port 8082 -d') == 'http://localhost:8082/'
+        assert infer_url_from_cmd('x -i index.html') is None
+        assert infer_url_from_cmd('x -p 80') is None               # 越界不推断
+
+
+class TestWebAddDedupe:
+    """CL014 R1/R2/R3：add 的判重拒绝 / 近名 warning / URL 推断提示"""
+
+    def test_add_same_cmd_refused(self, capsys):
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'dk server start --daemon --open'])
+        capsys.readouterr()
+        with pytest.raises(SystemExit) as exc:
+            _COMMANDS['web'](None, ['add', 'b', '--cmd', 'dk server start --daemon --open'])
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "'a'" in err and '--force' in err and '--merge-into' in err
+        assert ServiceStore().get('b') is None                     # 无副作用
+
+    def test_add_same_cmd_normalized_refused(self, capsys):
+        # 空白差异 + `-o` 差异仍算同一条命令
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'hs /x -i index.html'])
+        capsys.readouterr()
+        with pytest.raises(SystemExit) as exc:
+            _COMMANDS['web'](None, ['add', 'b', '--cmd', 'hs   /x  -i index.html  -o'])
+        assert exc.value.code == 2
+        assert "'a'" in capsys.readouterr().err
+
+    def test_add_same_cmd_force_allows(self, capsys):
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'echo a'])
+        capsys.readouterr()
+        _COMMANDS['web'](None, ['add', 'b', '--cmd', 'echo a', '--force'])
+        out = capsys.readouterr().out
+        assert "Service 'b' registered" in out
+        assert ServiceStore().get('b') is not None
+        assert ServiceStore().get('a') is not None                 # 不删既有条目（AC2）
+
+    def test_add_merge_into_existing(self, capsys):
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'echo a'])
+        capsys.readouterr()
+        _COMMANDS['web'](None, ['add', 'b', '--cmd', 'echo b',
+                                '--merge-into', 'a', '--url', 'http://127.0.0.1:5001',
+                                '--json'])
+        result = json.loads(capsys.readouterr().out)
+        assert result['success'] is True
+        assert result['data']['name'] == 'a'
+        assert result['data']['url'] == 'http://127.0.0.1:5001'
+        assert result['data']['cmd'] == 'echo b'
+        assert len(ServiceStore().list_all()) == 1                  # 未新建
+
+    def test_add_merge_into_missing(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            _COMMANDS['web'](None, ['add', 'b', '--cmd', 'echo b', '--merge-into', 'nope'])
+        assert exc.value.code == 2
+        assert "not found" in capsys.readouterr().err
+        assert ServiceStore().list_all() == []
+
+    def test_add_near_name_warns_but_succeeds(self, capsys):
+        _COMMANDS['web'](None, ['add', 'daily-checker', '--cmd', 'echo x'])
+        capsys.readouterr()
+        _COMMANDS['web'](None, ['add', 'daily.checker', '--cmd', 'echo y'])
+        out, err = capsys.readouterr()
+        assert "Service 'daily.checker' registered" in out          # 非阻断
+        assert '近名' in err and 'daily-checker' in err
+        assert ServiceStore().get('daily.checker') is not None
+
+    def test_add_url_hint_not_written(self, capsys):
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'dk serve -p 8099'])
+        err = capsys.readouterr().err
+        assert 'http://localhost:8099/' in err
+        assert ServiceStore().get('a')['url'] is None                # 只提示，不写入
+
+    def test_add_url_hint_silent_when_url_given(self, capsys):
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'dk serve -p 8099',
+                                '--url', 'http://127.0.0.1:8099/'])
+        assert '推断' not in capsys.readouterr().err
+
+
+class TestWebUpdateDedupe:
+    """CL014 R1：update 改 cmd 时同样判重，--force 可越过"""
+
+    def test_update_to_duplicate_cmd_refused(self, capsys):
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'echo a'])
+        _COMMANDS['web'](None, ['add', 'b', '--cmd', 'echo b'])
+        capsys.readouterr()
+        with pytest.raises(SystemExit) as exc:
+            _COMMANDS['web'](None, ['update', 'b', '--cmd', 'echo a'])
+        assert exc.value.code == 2
+        assert "'a'" in capsys.readouterr().err
+        assert ServiceStore().get('b')['cmd'] == 'echo b'            # 未被改
+
+    def test_update_to_duplicate_cmd_force(self, capsys):
+        _COMMANDS['web'](None, ['add', 'a', '--cmd', 'echo a'])
+        _COMMANDS['web'](None, ['add', 'b', '--cmd', 'echo b'])
+        capsys.readouterr()
+        _COMMANDS['web'](None, ['update', 'b', '--cmd', 'echo a', '--force'])
+        assert "Service 'b' updated" in capsys.readouterr().out
+        assert ServiceStore().get('b')['cmd'] == 'echo a'
+
+
+class TestWebListDuplicates:
+    """CL014 R4：list --json 的 duplicates 契约（无重复=[]，既有键不变）"""
+
+    def test_list_json_no_duplicates_empty_array(self, capsys):
+        ServiceStore().add('a', cmd='echo a')
+        ServiceStore().add('b', cmd='echo b')
+        _COMMANDS['web'](None, ['list', '--json'])
+        data = json.loads(capsys.readouterr().out)['data']
+        assert data['duplicates'] == []
+        assert data['count'] == 2 and len(data['services']) == 2      # 既有键不变
+
+    def test_list_json_reports_same_cmd_group(self, capsys):
+        ServiceStore().add('daily.checker', cmd='dk server start --daemon --open',
+                           url='http://127.0.0.1:8001')
+        ServiceStore().add('dk', cmd='dk server start --daemon --open')
+        _COMMANDS['web'](None, ['list', '--json'])
+        data = json.loads(capsys.readouterr().out)['data']
+        assert data['duplicates'] == [
+            {'key': 'dk server start --daemon --open',
+             'names': ['daily.checker', 'dk']}]
+
+    def test_list_human_warns_on_duplicates(self, capsys):
+        ServiceStore().add('a', cmd='echo a')
+        ServiceStore().add('b', cmd='echo a')
+        _COMMANDS['web'](None, ['list'])
+        out = capsys.readouterr().out
+        assert '⚠️' in out and 'echo a' in out
+
+    def test_list_plain_no_warning_line_when_clean(self, capsys):
+        ServiceStore().add('a', cmd='echo a')
+        _COMMANDS['web'](None, ['list', '--plain'])
+        assert '⚠️' not in capsys.readouterr().out

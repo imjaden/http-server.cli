@@ -64,6 +64,10 @@
 19. `--domain` 源头防呆 + 存量风险标记（HTTP-SERVER-CL008）— `hs web add/update` 检测到 `use_domain=true` + hs 型 cmd → fail-closed（exit 2）；`--force-domain` 逃生开关；`hs web list/show` 对 hs 型 + use_domain=true 条目打 `⚠️` 风险标记；JSON 信封新增 `domain_risk` 字段 ✅
 20. Help 打印规范化（hm-style grouped help）— `hs help` + 子命令 help（web/dashboard/mcp/bookmark）统一 `=`-rule + `📖` 标题 + 【功能概述】 + `── 分组 ──` 两行条目 + `── 选项 ──` + `📋 示例:`；危险命令 ⚠️ 标记；对齐治理规范 §8 ✅
 21. 关联文档: HTTP-SERVER-CL001 review (documents/review/http-server-cli-web-registration-audit-v1.0-20260827.md) / HTTP-SERVER-CL002 review (documents/review/http-server-cli-cl002-web-domain-promo-audit-v1.0-20260827.md, documents/review/http-server-cli-cl002-sec023-1-domain-validation-rereview-v1.1-20260827.md)
+22. 同 cmd 判重（HTTP-SERVER-CL014）— cmd 归一化（压空白 + 去 `-o`/`-d`，其余保序）后与既有注册相同 ⇒ `web add` / `web update --cmd` 退出 2 并点名既有注册；`--force` 覆盖同名并跳过判重，`--merge-into <name>` 不新建、参数并入既有条目 ✅
+23. 近名 warning（HTTP-SERVER-CL014）— name 归一化（忽略 `-`/`.`/`_`/大小写）冲突仅 stderr warning + 建议，非阻断（rc=0）✅
+24. URL 推断提示（HTTP-SERVER-CL014）— 未给 `--url` 且 cmd 含 `-p/--port <N>`（1024-65535）时提示 `http://<domain>:<port>/`，不写入 ✅
+25. `hs web list --json` 增 `duplicates`（HTTP-SERVER-CL014）— `[{key,names}]`，同 cmd 组 key=归一化 cmd、近名组 key=`name:<归一化名>`；无重复为 `[]`；`count`/`services` 键不变；人读多一行 ⚠️ 汇总 ✅
 
 ## HTTP 服务
 
@@ -146,7 +150,7 @@
 
 ## 测试
 
-1. 22 个测试模块，720 个测试用例（720 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
+1. 22 个测试模块，743 个测试用例（743 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
 2. `conftest.py` — autouse 数据隔离 + monkeypatch 路径注入 ✅
 3. 集成测试模式 — mock `_COMMANDS` / `ensure_storage`，set `sys.argv`，catch `SystemExit` ✅
 

@@ -195,6 +195,7 @@ _HELP = """============================================================
 ── Web 服务注册 ──
   web add <name> --cmd '<cmd>' [--url <url>] [--open cmd|url|both|none] [--domain] [--port <N>]
             注册任意启动命令（跨项目，如 dk server start --daemon --open）
+            同 cmd 重复注册被拒（rc=2）：--force 覆盖 / 跳过判重，--merge-into <name> 并入既有
   web update <name> [--cmd ...] [--url ...] [--open ...] [--domain|--no-domain] [--port <N>|--no-port]
             更新注册（--url '' / --no-domain / --no-port 清除）
   web list|show <name>|remove <name>
@@ -1550,11 +1551,16 @@ def _web_help():
     print()
     print('── 命令 ──')
     print("  add <name> --cmd '<cmd>' [--url <url>] [--open cmd|url|both|none] [--domain] [--port <N>]")
+    print('            [--force] [--merge-into <name>]')
     print('            注册新服务（--cmd 必填；name 冲突 / 非法 url·open 退出 2）')
-    print('  update <name> [--cmd ...] [--url ...] [--open ...] [--domain|--no-domain] [--port <N>|--no-port]')
-    print("            更新注册（清除语义: --url '' / --no-domain / --no-port）")
+    print('            同 cmd 判重（归一化：压空白 + 去 -o/-d）：已存在 ⇒ 退出 2 + 提示既有名；')
+    print('            --force 覆盖同名并跳过判重；--merge-into <name> 不新建，参数并入既有条目')
+    print('            近名（忽略 -/./_/大小写）⇒ 仅 warning，不阻断')
+    print('            未给 --url 且 cmd 含 -p/--port <N> ⇒ 提示可推断 URL（不写入）')
+    print('  update <name> [--cmd ...] [--url ...] [--open ...] [--domain|--no-domain] [--port <N>|--no-port] [--force]')
+    print("            更新注册（清除语义: --url '' / --no-domain / --no-port；--force 跳过同 cmd 判重）")
     print('  list [--json|--plain] [--sort-by name|cmd+url]')
-    print('            列出所有注册（风险条目带 ⚠️ 标记）')
+    print('            列出所有注册（风险条目带 ⚠️ 标记；重复/近名组给一行汇总，--json 带 duplicates）')
     print('  show <name> [--json]')
     print('            查看注册详情')
     print('  remove <name> [--json]')
@@ -1573,6 +1579,8 @@ def _web_help():
     print('                   （首 token 为 hs，或 basename=hs/hs.exe 的可执行路径，大小写不敏感）')
     print('                   domain 由 config.json 统一决定（hs set domain），重复注入既双源又故障源')
     print('  --force-domain   跳过 hs 型 cmd 的 --domain 防呆检查（逃生开关）')
+    print('  --force          覆盖同名旧条目，并跳过「同 cmd 判重」（add/update 通用）')
+    print('  --merge-into     不新建，把本次参数并入既有 <name>（add 专用；替代出口）')
     print('  --port           执行时注入 --port <N>（与 --domain 同开时 domain 先 port 后）')
     print('  --no-port        清除端口注入')
     print('  --no-probe       跳过探测，总是执行启动命令（强制重启）')
@@ -1601,7 +1609,10 @@ def _web_add(args):
                         help='执行时注入 --port <N> 到 cmd 末尾（1024-65535，D9b）')
     parser.add_argument('--no-port', dest='no_port', action='store_true',
                         help='不注入端口（清除既有 port 配置）')
-    parser.add_argument('--force', action='store_true')
+    parser.add_argument('--force', action='store_true',
+                        help='覆盖同名旧条目，并跳过「同 cmd 判重」（CL014 R1）')
+    parser.add_argument('--merge-into', dest='merge_into', default=None,
+                        help='不新建，把本次参数并入既有 <name>（CL014 R1 的替代出口）')
     parser.add_argument('--force-domain', action='store_true',
                         help='跳过 hs 型 cmd 的 --domain 防呆检查（逃生开关）')
     parser.add_argument('--json', action='store_true')
@@ -1676,11 +1687,88 @@ def _web_add(args):
             print(f'❌ {err}', file=sys.stderr)
         sys.exit(2)
 
+    from http_server_cli.services import (
+        find_cmd_duplicate, find_near_names, infer_url_from_cmd,
+    )
+
     store = ServiceStore()
+    try:
+        existing_all = store.list_all()
+    except DataCorruptionError:
+        if json_mode:
+            json_output(False, cmd, error='services file corrupted')
+        else:
+            print('❌ services file corrupted', file=sys.stderr)
+        sys.exit(1)
+
+    use_port_new = parsed.port is not None and not parsed.no_port
+
+    # ── CL014 R1 替代出口：--merge-into <name> —— 不新建，参数并入既有条目 ──
+    if parsed.merge_into:
+        if not any(s['name'] == parsed.merge_into for s in existing_all):
+            err = f"service '{parsed.merge_into}' not found (--merge-into)"
+            if json_mode:
+                json_output(False, cmd, error=err)
+            else:
+                print(f'❌ {err}', file=sys.stderr)
+            sys.exit(2)
+        try:
+            store.update(parsed.merge_into, cmd=parsed.cmd, url=parsed.url,
+                         open_mode=open_mode, use_domain=parsed.domain,
+                         use_port=use_port_new, port=parsed.port)
+        except ValueError as e:
+            if json_mode:
+                json_output(False, cmd, error=str(e))
+            else:
+                print(f'❌ {e}', file=sys.stderr)
+            sys.exit(2)
+        merged = store.get(parsed.merge_into)
+        if merged is None:  # pragma: no cover - update 成功后必然存在
+            return
+        if json_mode:
+            json_output(True, cmd, data=merged)
+        else:
+            print(f"✅ Merged into '{parsed.merge_into}' (no new entry)")
+            print(f"   🚀 Cmd: {merged['cmd']}")
+            if merged.get('url'):
+                print(f"   🌐 URL: {merged['url']}")
+            print(f"   👁  Open: {merged.get('open', 'url')}")
+        return
+
+    # ── CL014 R1：同 cmd（归一化）判重 —— 拒绝，rc=2 ──
+    dup = find_cmd_duplicate(existing_all, parsed.cmd, exclude_name=parsed.name)
+    if dup and not parsed.force:
+        err = (f"已存在同名命令的注册 '{dup}'；用 --force 覆盖，或 --merge-into {dup}")
+        if json_mode:
+            json_output(False, cmd, error=err)
+        else:
+            print(f'❌ {err}', file=sys.stderr)
+        sys.exit(2)
+
+    # ── CL014 R2：近名（忽略 -/./_/大小写）—— 非阻断 warning ──
+    near = find_near_names(existing_all, parsed.name)
+    if near:
+        msg = (f"⚠️  近名冲突: {', '.join(near)} 与本名归一化后相同，"
+               f"`hs web list` 会出现歧义；建议改名或 --merge-into {near[0]}")
+        if json_mode:
+            print(msg, file=sys.stderr)
+        else:
+            eprint(msg)
+
+    # ── CL014 R3：未给 --url 时从 cmd 的 -p/--port 推断 URL（仅提示，不写入） ──
+    if not parsed.url:
+        hint = infer_url_from_cmd(parsed.cmd, Config().domain)
+        if hint:
+            msg = f"💡 可从 cmd 推断 URL: {hint}（未写入；如需请补 --url {hint}）"
+            if json_mode:
+                print(msg, file=sys.stderr)
+            else:
+                eprint(msg)
+
     try:
         store.add(parsed.name, parsed.cmd, url=parsed.url,
                   open_mode=open_mode, use_domain=parsed.domain,
-                  use_port=parsed.port is not None and not parsed.no_port,
+                  use_port=use_port_new,
                   port=parsed.port,
                   force=parsed.force)
         svc = store.get(parsed.name)
@@ -1746,6 +1834,10 @@ def _web_list(args):
 
     services.sort(key=sort_key)
 
+    # CL014 R4: 重复面聚合（同 cmd / 近名）—— 无重复时为空列表，供上层折叠展示
+    from http_server_cli.services import duplicates_report
+    dups = duplicates_report(services)
+
     # A3 CL008: enrich domain_risk for JSON + human risk markers
     for svc in services:
         svc['domain_risk'] = bool(svc.get('use_domain') and _is_hs_cmd(svc['cmd']))
@@ -1754,6 +1846,7 @@ def _web_list(args):
         json_output(True, cmd, data={
             'count': len(services),
             'services': services,
+            'duplicates': dups,
         })
         return
 
@@ -1761,6 +1854,10 @@ def _web_list(args):
         print('No services registered')
         return
     total = len(services)
+    if dups:
+        groups = ' | '.join(f"{d['key']} → {', '.join(d['names'])}" for d in dups)
+        print(f'⚠️  {len(dups)} 组重复/近名: {groups}')
+        print()
     if parsed.plain:
         for i, svc in enumerate(services, 1):
             print(f"{i}/{total} {svc['name']}: {svc['cmd']}")
@@ -1896,6 +1993,8 @@ def _web_update(args):
                         help='不注入端口（同时清除 port 值）')
     parser.add_argument('--force-domain', action='store_true',
                         help='跳过 hs 型 cmd 的 --domain 防呆检查（逃生开关）')
+    parser.add_argument('--force', action='store_true',
+                        help='跳过「同 cmd 判重」（CL014 R1）')
     parser.add_argument('--json', action='store_true')
     parsed, _ = _parse_known_args(parser, args)
 
@@ -1992,6 +2091,26 @@ def _web_update(args):
         use_port = False
     elif parsed.port is not None:
         use_port = True
+
+    # ── CL014 R1：改 cmd 时同样判重（同 cmd 的其他注册 ⇒ 拒绝，rc=2） ──
+    if parsed.cmd is not None and not parsed.force:
+        from http_server_cli.services import find_cmd_duplicate
+        try:
+            others = store.list_all()
+        except DataCorruptionError:
+            if json_mode:
+                json_output(False, cmd, error='services file corrupted')
+            else:
+                print('❌ services file corrupted', file=sys.stderr)
+            sys.exit(1)
+        dup = find_cmd_duplicate(others, parsed.cmd, exclude_name=parsed.name)
+        if dup:
+            err = f"已存在同名命令的注册 '{dup}'；用 --force 忽略判重"
+            if json_mode:
+                json_output(False, cmd, error=err)
+            else:
+                print(f'❌ {err}', file=sys.stderr)
+            sys.exit(2)
 
     try:
         store.update(parsed.name, cmd=parsed.cmd, url=parsed.url,

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.0 (2026-12-09)
+
+### Added
+- **`hs web add` 判重与「假成功」收口（HTTP-SERVER-CL014）** — 对接 script-miner 转交件（9090 导航页连加 2 次 "daily tracker" 均「成功」却不生效，追查发现注册表积累 5 条近名条目：`daily-keeper`/`daily-checker` 同 cmd、`dk`/`daily.checker` 同 cmd）：
+  - **同 cmd 判重（R1）**：cmd 归一化（压缩空白 + 去掉 `-o`/`-d`，其余 token **保序**）后与既有注册相同 ⇒ `web add` 与 `web update --cmd` 一律退出 2，stderr 点名既有注册并给两条出口：`--force`（覆盖同名旧条目 + 跳过判重）/ `--merge-into <name>`（**不新建**，把本次 `--cmd/--url/--open/--domain/--port` 并入既有条目）
+  - **近名 warning（R2）**：name 归一化（忽略 `-`/`.`/`_`/大小写，`daily-checker` == `daily.checker` == `daily_checker`）冲突 ⇒ 仅 stderr warning + 建议名，**非阻断**（rc=0）
+  - **URL 推断提示（R3）**：未给 `--url` 且 cmd 含 `-p/--port <N>`（1024-65535）时提示 `http://<domain>:<port>/`，**不自动写入**
+  - **`web list --json` 增 `duplicates`（R4）**：`[{"key","names"}]`（同 cmd 组 key = 归一化 cmd；近名组 key = `name:<归一化名>`），无重复为 `[]`；`count` / `services` 键不变；人读输出在有重复时多一行 ⚠️ 汇总
+  - 用户既有注册**只提示、不删除**；`registry.json`（端口台账）/ `history.json` 语义不动；用例 720 → 743
+
+### Notes
+- 归一化与判重辅助函数落 `src/http_server_cli/services.py`（`normalize_cmd` / `normalize_name_key` / `find_cmd_duplicate` / `find_near_names` / `duplicates_report` / `infer_url_from_cmd`）；`ServiceStore` 既有 CRUD 契约不变，拒/提示只在 CLI 层做。
+
 ## 1.6.0 (2026-11-28)
 
 ### Added

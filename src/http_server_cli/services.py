@@ -24,6 +24,79 @@ MAX_SERVICE_NAME_LEN = 128
 _SERVICE_NAME_RE = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._-]*$')
 VALID_OPEN_MODES = ('cmd', 'url', 'both', 'none')
 
+# ── 判重 / 近名（CL014）────────────────────────────────
+# 归一化口径：
+#   cmd  —— 压缩空白 + 去掉与启动无关的开浏览器旗标（`-o` / `-d`），其余 token 保序
+#           （保序很关键：`hs a -i b` 与 `hs b -i a` 不是同一条命令）；
+#   name —— 忽略大小写、`-` / `.` / `_`（`daily-checker` == `daily.checker` == `daily_checker`）。
+_CMD_IGNORED_TOKENS = frozenset({'-o', '-d'})
+_PORT_IN_CMD_RE = re.compile(r'(?:^|\s)(?:-p|--port)(?:\s+|=)(\d{1,5})(?=\s|$)')
+
+
+def normalize_cmd(cmd: str) -> str:
+    """判重口径的 cmd 归一化（空白压缩 + 去 `-o`/`-d`，其余保序）。"""
+    toks = [t for t in (cmd or '').split() if t not in _CMD_IGNORED_TOKENS]
+    return ' '.join(toks)
+
+
+def normalize_name_key(name: str) -> str:
+    """近名口径的 name 归一化（小写 + 去 `-`/`.`/`_`）。"""
+    return re.sub(r'[-._]', '', (name or '').lower())
+
+
+def find_cmd_duplicate(services: list, cmd: str, exclude_name: Optional[str] = None) -> Optional[str]:
+    """返回与 `cmd` 归一化后相同的既有注册名（排除 `exclude_name`），无则 None。"""
+    key = normalize_cmd(cmd)
+    if not key:
+        return None
+    for s in services:
+        if exclude_name and s.get('name') == exclude_name:
+            continue
+        if normalize_cmd(s.get('cmd')) == key:
+            return s.get('name')
+    return None
+
+
+def find_near_names(services: list, name: str, exclude_name: Optional[str] = None) -> list:
+    """返回与 `name` 近名（归一化后相同）的既有注册名列表（排除自身）。"""
+    key = normalize_name_key(name)
+    skip = exclude_name if exclude_name is not None else name
+    if not key:
+        return []
+    return [s.get('name') for s in services
+            if s.get('name') != skip and normalize_name_key(s.get('name')) == key]
+
+
+def duplicates_report(services: list) -> list:
+    """聚合重复面：同 cmd（key=归一化 cmd）与近名（key=`name:<归一化名>`）两组。
+
+    返回 `[{'key': str, 'names': [...]}]`，无重复时为空列表（CL014 R4 契约）。
+    """
+    by_cmd: dict = {}
+    for s in services:
+        by_cmd.setdefault(normalize_cmd(s.get('cmd')), []).append(s.get('name'))
+    by_name: dict = {}
+    for s in services:
+        by_name.setdefault(normalize_name_key(s.get('name')), []).append(s.get('name'))
+    out = []
+    for bucket, prefix in ((by_cmd, ''), (by_name, 'name:')):
+        for k, names in bucket.items():
+            uniq = sorted(set(names))
+            if k and len(uniq) > 1:
+                out.append({'key': f'{prefix}{k}', 'names': uniq})
+    return sorted(out, key=lambda x: x['key'])
+
+
+def infer_url_from_cmd(cmd: str, domain: str = 'localhost') -> Optional[str]:
+    """从 cmd 的 `-p/--port <N>` 推断 URL（仅作提示，不写入；CL014 R3）。"""
+    m = _PORT_IN_CMD_RE.search(cmd or '')
+    if not m:
+        return None
+    port = int(m.group(1))
+    if port < 1024 or port > 65535:
+        return None
+    return f'http://{domain}:{port}/'
+
 
 class DataCorruptionError(RuntimeError):
     """服务注册文件损坏异常。"""

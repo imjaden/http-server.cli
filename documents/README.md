@@ -12,7 +12,7 @@
 |---|---|---|
 | CLI 总览 / 启动 | [hs-cli-design-v1.0-20260624](hs-cli-design-v1.0-20260624.md)、[url-flag-design-v2.0-20250715](url-flag-design-v2.0-20250715.md)、[cli-json-output-design-v1.1-20260819](cli-json-output-design-v1.1-20260819.md)、[test-design-spec-v1.2-20260702](test-design-spec-v1.2-20260702.md) | 保留 |
 | 书签系统 | [bookmark-feature-design-v1.1-20250715](bookmark-feature-design-v1.1-20250715.md)、[bookmark-multi-page-design-v1.1-20260819](bookmark-multi-page-design-v1.1-20260819.md) | 保留 |
-| Web 服务注册（hs web） | review 闭环报告（CL001/CL002，见 `review/`）+ features.md Web 节；无独立 design | 保留 |
+| Web 服务注册（hs web） | review 闭环报告（CL001/CL002，见 `review/`）+ features.md Web 节；[http-server-cl014-web-dedupe-design-v1.0-20261209](http-server-cl014-web-dedupe-design-v1.0-20261209.md)（CL014 判重/近名/URL 推断/duplicates） | 保留 |
 | HTTP 服务 / 性能 | [perf-hot-path-optimization-design-v1.1-20260722](perf-hot-path-optimization-design-v1.1-20260722.md)、[ports-detect-design-v1.1-20250716](ports-detect-design-v1.1-20250716.md)、[http-server-index-redesign-v1.0-20260825](http-server-index-redesign-v1.0-20260825.md)、[light-dark-theme-design-v1.0-20260706](light-dark-theme-design-v1.0-20260706.md)、[github-corner-link-design-v1.0-20260706](github-corner-link-design-v1.0-20260706.md) | 保留 |
 | Dashboard | [hs-dashboard-design-v2.0-20260629](hs-dashboard-design-v2.0-20260629.md) | 保留 |
 | MCP 集成 | [hs-mcp-design-v1.0-20260624](hs-mcp-design-v1.0-20260624.md) | 保留 |
