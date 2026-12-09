@@ -182,7 +182,9 @@ hs web add daily.checker --cmd 'dk server start --daemon --open' --url http://12
 hs web daily.checker     # 5001 alive → open; else start it
 hs web jaden.tech        # dynamic port: no url → transparent passthrough
 hs web jaden.tech --no-probe   # skip probe, force restart
-hs web add dk --cmd 'dk server start --daemon --open' --domain   # inject config.domain → ... --domain "jaden.local"
+# 注册名可任取（不必等于命令名）
+hs web add panel --cmd 'dk server start --daemon --open' --domain   # inject config.domain → ... --domain "jaden.local"
+# --domain 无值 flag（写 `--domain <值>` → 未识别参数）；域名由 hs set domain 决定
 # --domain 仅当 cmd 自身支持 --domain（dk/daily-checker）；hs 型 cmd domain 由 config.json 统一决定
 # hs 型 cmd + --domain → fail-closed (exit 2)，--force-domain 逃生
 ```

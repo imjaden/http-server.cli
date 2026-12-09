@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1 (2026-12-09)
+
+### Docs
+- **`hs web help` 示例与注册表脱节收口（HTTP-SERVER-CL015）** — 对接 script-miner 转交件（我方 CLI002 审计 SEC-023-2 标「待 ops 清理」的 `dk` 注册项已由贵侧删除，注册表 15 → 13 条、`duplicates=[]`）：`📋 示例` 原 3 行以 `dk` 为样例（`hs web dk` 照抄 → `service 'dk' not found`）改为中性名 `site` / `panel`，并注「注册名可任取，不必等于命令名」；`--domain` 说明补「**无值 flag**（写 `--domain <值>` → 未识别参数），域名由 `hs set domain` 决定」；主帮助 `hs help` 的 Web 示例同步去 `dk`；README / README.zh 同处一并去 `dk`。用例 743 → 746（新增 3 例钉住「示例不得再出现 `web dk`」+「`--domain` 无值须写明」）。
+
 ## 1.7.0 (2026-12-09)
 
 ### Added

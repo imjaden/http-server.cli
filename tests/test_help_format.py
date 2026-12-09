@@ -104,3 +104,30 @@ class TestVersionUnchanged:
         cli._cmd_version(None, [])
         out = capsys.readouterr().out.strip()
         assert out == f'http-server v{__version__}'
+
+# ── CL015: 示例与注册表脱节收口（不得再以已删除的 `dk` 作样例） ──
+
+class TestHelpExamplesNotStale:
+    """示例只用中性名（site/panel）：照抄可跑，且不暗示「注册名 = 命令名」。"""
+
+    def test_web_help_has_no_dk_examples(self, capsys):
+        import re
+        cli._web_help()
+        out = capsys.readouterr().out
+        assert not re.search(r'web\s+dk\b', out), '示例不得再出现 hs web dk'
+        assert 'show dk' not in out
+        assert 'hs web site' in out and 'add panel' in out
+
+    def test_web_help_domain_flag_takes_no_value(self, capsys):
+        cli._web_help()
+        out = capsys.readouterr().out
+        assert '未识别参数' in out, '须注明 --domain 是 无值 flag（带值会报未识别参数）'
+        assert 'hs set domain' in out, '须注明域名由 hs set domain 决定'
+        assert '注册名可任取' in out, '须注明注册名不必等于命令名'
+
+    def test_main_help_has_no_dk_examples(self, capsys):
+        import re
+        cli._cmd_help(None, [])
+        out = capsys.readouterr().out
+        assert not re.search(r'web\s+dk\b', out)
+        assert 'hs web panel' in out

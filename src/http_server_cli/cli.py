@@ -227,8 +227,9 @@ _HELP = """============================================================
   hs kill 8080                           # 关闭服务
   hs bookmark add blog ~/blog -i index.html
   hs blog -o                             # 书签名直达
-  hs web add dk --cmd 'dk server start --daemon --open' --domain
-  hs web daily.checker                   # web 注册直达（幂等）
+  hs web add panel --cmd 'dk server start --daemon --open' --domain
+                                         # ↑ 注册名可任取（不必等于命令名）；--domain 不带值
+  hs web panel                           # web 注册直达（幂等）
   hs dashboard -o                        # Web 管理面板
   hs prune -n                            # 预览陈旧登记
 
@@ -1574,7 +1575,8 @@ def _web_help():
     print('  --cmd            启动命令（如 dk server start --daemon --open）')
     print('  --url            服务 URL（固定端口必填；动态端口不填，启动前未知）')
     print('  --open           开浏览器策略（默认 url: web 统一开 / cmd: 命令自带 -o / both / none）')
-    print('  --domain         执行时注入 config.domain 到 cmd 末尾')
+    print('  --domain         执行时注入 config.domain 到 cmd 末尾（无值 flag：写 --domain <值> 会报')
+    print('                   「未识别参数:<值>」；域名一律由 hs set domain 决定；add/update 通用）')
     print('                   仅 cmd 自身支持 --domain 时可用（dk/daily-checker）；hs 型 cmd')
     print('                   （首 token 为 hs，或 basename=hs/hs.exe 的可执行路径，大小写不敏感）')
     print('                   domain 由 config.json 统一决定（hs set domain），重复注入既双源又故障源')
@@ -1587,12 +1589,13 @@ def _web_help():
     print('  --json           结构化 JSON 输出')
     print()
     print('📋 示例:')
-    print("  hs web add dk --cmd 'dk server start --daemon --open' --domain")
-    print("  hs web add blog --cmd 'python3 -m http.server 9000' --url http://127.0.0.1:9000")
-    print('  hs web list')
-    print('  hs web show dk --json')
-    print('  hs web dk                               # 直达（幂等）')
-    print('  hs web dk --no-probe                    # 强制重启')
+    print("  hs web add site  --cmd 'python3 -m http.server 9000' --url http://127.0.0.1:9000")
+    print("  hs web add panel --cmd 'dk server start --daemon --open' --domain")
+    print('                                         # ↑ 注册名可任取（不必等于命令名）')
+    print('                                         #   --domain 不带值；域名由 hs set domain 决定')
+    print('  hs web show site --json')
+    print('  hs web site                             # 直达（幂等）')
+    print('  hs web site --no-probe                  # 强制重启')
     print()
     print('数据存储: ~/.http-server.cli/services.json')
 
