@@ -3,7 +3,11 @@ title: Handoff - review/20260715_161417_1
 date: 2026-08-23
 source_session: 20260715_161417_1696a9
 generated_by: hermes-0.19.1
-summary: **已完成**：两份设计文档 v1.1 双轮评审 PASS（bookmark 组合键 + cli --json 补全）；实现 commit 89ed981/da
+topic: handoff
+type: handoff
+version: 1.0
+author: review
+summary: "**已完成**：两份设计文档 v1.1 双轮评审 PASS（bookmark 组合键 + cli --json 补全）；实现 commit 89ed981/da"
 next: "*下一步建议**：dev 侧补 feat@ commit body；运行时确认测试数；可选修复 '--json' 检测与"
 risk: "*下一步建议**：dev 侧补 feat@ commit body；运行时确认测试数；可选修复 '--json' 检测与"
 ---
