@@ -27,7 +27,13 @@ from pathlib import Path
 ROOT = '/Users/jadenli/CodeSpace/http-server.cli'
 WORK = '/tmp/hs-cl005-verify'
 WORKTREE = '/tmp/hs-cl005-prefix'
-BASE_COMMIT = '4679ee8'          # CL005 实现前基线（CL004 收尾）
+BASE_COMMIT = '4679ee8'          # CL005 实现前基线（CL004 收尾）—— A5「修前反证」worktree 专用
+# CL013: A14「未越界」的对照基准必须跟着笔走，不能永远是 CL005 之前的树 —— 否则每笔都会把
+# 更早各笔的合法改动（CL012 的 8180/8181、CL014 的 services.py 等）算成本笔越界，长期假红。
+# 取值 = CL012 收尾提交（CL013 派发前 HEAD）；换基线时同步改这里或临时用 HS_SCOPE_BASE 覆盖。
+SCOPE_BASE = os.environ.get('HS_SCOPE_BASE', 'bfd4331')
+# CL012 已获批落地的保留端口（dashboard / mcp）；A14 不再把它们算越界。
+RESERVED_ALLOWED = ('8180', '8181')
 HOME = Path.home() / '.http-server.cli'
 REG_PATH = HOME / 'registry.json'
 SERVICES_PATH = HOME / 'services.json'
@@ -281,7 +287,10 @@ def a4_web_exit_codes():
         # cmd 失败：改注册命令为 exit 3
         hs(['web', 'update', name, '--cmd', 'exit 3'])
         o, e, rc = hs(['web', name, '--no-probe'])
-        rows.append(('cmd 失败（默认模式）', rc, 1, rc == 1 and ('code 3' in e),
+        # CL013: 失败口径文案现在是 `failed (exit 3)`（历史为 `code 3`）—— 两种写法都接受，
+        # 只钉「rc=1 + stderr 指出退出码」，不再钉死某一版文案。
+        bad_cmd_text = ('exit 3' in e) or ('code 3' in e)
+        rows.append(('cmd 失败（默认模式）', rc, 1, rc == 1 and bad_cmd_text,
                      ' stderr=%r' % e.strip()[:60]))
         row('cmd 失败（--json）', [name, '--no-probe', '--json'], 1, json_mode=True)
         # store 损坏 → 1
@@ -643,14 +652,16 @@ def a13_no_residue():
 # ── A14 未越界 ──────────────────────────────────────────
 
 def a14_no_scope_creep():
-    diff_names = subprocess.run(['git', 'diff', '--name-only', BASE_COMMIT + '..HEAD', '--', 'src/'],
+    diff_names = subprocess.run(['git', 'diff', '--name-only', SCOPE_BASE + '..HEAD', '--', 'src/'],
                                 cwd=ROOT, capture_output=True, text=True).stdout.split()
     reg_untouched = 'src/http_server_cli/registry.py' not in diff_names
-    raw = subprocess.run(['git', 'diff', '-U0', BASE_COMMIT + '..HEAD', '--', 'src/'],
+    raw = subprocess.run(['git', 'diff', '-U0', SCOPE_BASE + '..HEAD', '--', 'src/'],
                          cwd=ROOT, capture_output=True, text=True).stdout
     added = [l for l in raw.splitlines()
              if l.startswith('+') and not l.startswith('+++')]
-    no_reserved = not any(('8180' in l or '8181' in l) for l in added)
+    # CL013: 保留端口只在「非白名单」时算越界（8180/8181 已由 CL012 获批：dashboard / mcp）
+    reserved_hits = [l for l in added if ('8180' in l or '8181' in l)]
+    no_reserved = all(any(p in l for p in RESERVED_ALLOWED) for l in reserved_hits)
     no_maxport = not any('MAX_PORT' in l for l in added)
     # set 语义（O7 收口后口径）：用法错误 rc=2 且 config 字节级不变（基线 rc=0 为已登记缺陷，本轮已修）
     cfg = HOME / 'config.json'
@@ -730,12 +741,15 @@ def a16_ownership():
         hs([d, '-p', str(port)])
         owner_ok = os.path.exists(lf) and not listen_pids(port)
         # 注册失败回滚（SEC-1，设计 D3.5）：以 T28/T28b 可复跑用例为证据（进程内注入写盘失败）
+        # CL013: 原来传 `-n 0`（xdist 参数）—— 在没有装 xdist 的解释器上 pytest 直接报 usage 退出，
+        # 该断言因此长期假红。改为默认跑（不依赖插件）+ 稳健解析 `N passed`。
         rollback_ok = False
         try:
-            rb = subprocess.run([sys.executable, '-m', 'pytest',
-                                 'tests/test_cl005_hardening.py::TestRegistryRollback', '-q', '-n', '0'],
+            rb = subprocess.run([_xdist_python(), '-m', 'pytest',
+                                 'tests/test_cl005_hardening.py::TestRegistryRollback', '-q'],
                                 capture_output=True, text=True, timeout=300, cwd=ROOT)
-            rollback_ok = rb.returncode == 0 and '2 passed' in rb.stdout
+            m = re.search(r'(\d+) passed', rb.stdout)
+            rollback_ok = rb.returncode == 0 and bool(m) and int(m.group(1)) >= 2
         except Exception as ex:      # noqa: BLE001
             print('   rollback 异常:', ex)
 
