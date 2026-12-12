@@ -12,6 +12,7 @@ import time
 import webbrowser
 from urllib.parse import quote
 
+from http_server_cli import logtail
 from http_server_cli.config import Config
 from http_server_cli.history import HistoryStore
 from http_server_cli.registry import Registry, select_display_entries
@@ -73,6 +74,61 @@ def describe_port_occupant(registry: Registry, port: int) -> str:
 
 START_GRACE_INTERVAL = 0.2   # 宽限轮询间隔（秒）
 START_GRACE_ATTEMPTS = 5     # 宽限轮询次数（总上限 ≤ 1.0s）
+
+# ── 启动就绪确认（HTTP-SERVER-CL019 D1） ──
+# 预检（顺序链第 3 步）与 runner 真正 bind 之间存在 TOCTOU 窗口；runner 绑不上端口
+# 会立即崩，但旧实现照样打印 ✅ + 登记 + 进 tail ⇒ 「外壳僵死 + 假成功」。
+# 就绪判据：runner 在 HTTPServer(...) 构造成功后才打印 READY_MARKER；
+# 窗口内进程退出 ⇒ 判定启动失败（不进 tail、不登记、退出码 1）。
+START_READY_GRACE = 2.0
+READY_MARKER = 'Starting HTTP server on'
+READY_POLL = 0.05
+
+
+def _proc_exit_code(proc):
+    """真实退出码（int）；未退出（None）或 mock 对象 ⇒ None。"""
+    try:
+        rc = proc.poll()
+    except Exception:
+        return None
+    return rc if isinstance(rc, int) else None
+
+
+def _read_log_tail(log_path, limit: int = 5) -> list:
+    """日志末尾若干非空行（失败返回空列表）。"""
+    try:
+        with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
+            lines = [ln.rstrip() for ln in f.read().splitlines() if ln.strip()]
+    except OSError:
+        return []
+    return lines[-limit:]
+
+
+def _await_runner_ready(proc, log_path, grace: Optional[float] = None):
+    """等 runner 就绪：返回 (ready, exit_code, detail_lines)。
+
+    · 日志出现 READY_MARKER ⇒ ready=True（绑成功）
+    · 窗口内进程退出     ⇒ ready=False + 退出码 + 日志末行（端口冲突等根因）
+    · 窗口到期进程仍在   ⇒ ready=True（慢机/受 mock，不误判失败）
+    · grace <= 0         ⇒ 不做确认（测试快径）
+    """
+    grace = START_READY_GRACE if grace is None else grace
+    if grace <= 0:
+        return True, None, []
+    deadline = time.monotonic() + grace
+    while True:
+        try:
+            with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
+                if READY_MARKER in f.read():
+                    return True, None, []
+        except OSError:
+            pass
+        rc = _proc_exit_code(proc)
+        if rc is not None:
+            return False, rc, _read_log_tail(log_path)
+        if time.monotonic() >= deadline:
+            return True, None, []
+        time.sleep(READY_POLL)
 
 
 def _is_our_runner(pid, abs_path) -> bool:
@@ -147,12 +203,15 @@ class ServerManager:
               daemon: bool = False, foreground: bool = False, json: bool = False,
               url_only: bool = False, index_page: Optional[str] = None,
               port: Optional[int] = None, inject_svc_state: bool = False,
-              tail: bool = True) -> Optional[bool]:
+              tail: bool = True, tail_grace: Optional[float] = None) -> Optional[bool]:
         """
         启动 HTTP 服务。
 
-        `tail=False` 时 `daemon` 模式**不**进入 `tail -f`（供 dashboard 等无终端调用方使用，
+        `tail=False` 时 `daemon` 模式**不**进入日志跟随（供 dashboard 等无终端调用方使用，
         CL012 OBS-013：否则单线程 HTTPServer 的请求处理线程被永久阻塞）。
+
+        `tail_grace`：外壳自愈容忍秒数（CL019；0 = 异常条件一出现即退出，
+        默认 `logtail.DEFAULT_GRACE`）。
 
         返回值契约（D14）：True = 成功（含幂等命中 / JSON / URL / daemon 各模式）；
                             False = 运行期失败（CLI 层据此 exit 1）；端口越界抛 UsageError（CLI 层 exit 2）。
@@ -190,7 +249,7 @@ class ServerManager:
                                           foreground, json, url_only, port,
                                           idempotent_only=True,
                                           inject_svc_state=inject_svc_state,
-                                          tail=tail)
+                                          tail=tail, tail_grace=tail_grace)
             else:
                 # 超时/重试仍被占：先做 `-p` 纯语法校验（用法错误优先于「正在启动」，F-1③）
                 if port is not None and (port < 1024 or port > 65535):
@@ -209,7 +268,7 @@ class ServerManager:
             return self._start_locked(abs_path, index_page, open_browser, daemon,
                                       foreground, json, url_only, port,
                                       inject_svc_state=inject_svc_state,
-                                      tail=tail)
+                                      tail=tail, tail_grace=tail_grace)
         finally:
             release_start_lock(lockfile)
 
@@ -283,7 +342,7 @@ class ServerManager:
     def _start_locked(self, abs_path: str, index_page, open_browser: bool, daemon: bool,
                       foreground: bool, json: bool, url_only: bool, port,
                       idempotent_only: bool = False, inject_svc_state: bool = False,
-                      tail: bool = True):
+                      tail: bool = True, tail_grace: Optional[float] = None):
         """临界区主体（CL005 D3.5）：持锁执行 —— 幂等判定 / -p 校验 / 启动 / 登记 / 信息块 /
         daemon tail / foreground 长阻塞；`finally` 由 `start()` 负责释放锁。
 
@@ -508,6 +567,23 @@ class ServerManager:
                 eprint(f'Start failed: {e}', '❌')
             return False
 
+        # ── 启动就绪确认（CL019 D1）：预检与 bind 之间的 TOCTOU 在此收口 ──
+        #    runner 未绑上端口就崩（典型 Errno 48）⇒ 立刻失败返回：不登记、不进日志
+        #    跟随、不留外壳；旧实现会打印 ✅ 后靠 tail 子进程僵死（CL496 证据）。
+        ready, exit_code, detail = _await_runner_ready(proc, log_path)
+        if not ready:
+            _terminate_runner(proc.pid)
+            msg = f'启动失败：runner 退出（rc={exit_code}），服务未起来'
+            if detail:
+                msg += '；日志末行: ' + ' | '.join(detail[-3:])
+            if url_only:
+                print(f'❌ {msg}', file=sys.stderr)
+            elif json:
+                json_output(False, 'start', error=msg)
+            else:
+                eprint(msg, '❌')
+            return False
+
         # ── 注册 + 历史（CL005 D3.5：写盘失败 ⇒ 先终止本次 runner 再报错，杜绝
         #    「运行中 + 未登记 + 占端口」的孤儿；锁由 start() 的 finally 释放）──
         started_at = timestamp()
@@ -583,33 +659,112 @@ class ServerManager:
         if url_only:
             return True  # URL mode skips interactive behavior
 
+        grace = logtail.DEFAULT_GRACE if tail_grace is None else max(0.0, float(tail_grace))
+        shell_ok = True
+
         if daemon and tail:
-            eprint(f'Press Ctrl+C to stop log tail, service still running in background', '🔄')
-            try:
-                subprocess.run(['tail', '-f', log_path])
-            except KeyboardInterrupt:
-                print()
-                eprint(f'Log tail stopped, service http://{domain}:{port} still running in background', 'ℹ️')
+            shell_ok = self._tail_log_shell(
+                log_path=log_path, service_pid=proc.pid, abs_path=abs_path,
+                port=port, domain=domain, grace=grace, proc=proc)
 
         if foreground:
-            eprint(f'Foreground mode: press Ctrl+C to stop the service', '🔄')
-            try:
-                proc.wait()
-            except KeyboardInterrupt:
-                print()
-                eprint(f'Interrupt received, stopping service...', '🛑')
-                try:
-                    pgid = os.getpgid(proc.pid)
-                    os.killpg(pgid, signal.SIGTERM)
-                    time.sleep(0.5)
-                    if is_process_alive(proc.pid):
-                        os.killpg(pgid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
-                self.registry.remove(port=port)
-                eprint(f'Service closed', '✅')
+            return self._foreground_wait(proc=proc, abs_path=abs_path,
+                                         port=port, grace=grace)
 
+        return shell_ok
+
+    # ── 外壳自愈（HTTP-SERVER-CL019） ─────────────────────
+
+    def _tail_log_shell(self, *, log_path, service_pid, abs_path, port, domain,
+                        grace, proc=None) -> bool:
+        """`-d` 前台日志跟随：自有跟随实现 + 看门狗，**不拉 tail 子进程**。
+
+        返回 True = 外壳正常结束（服务仍在后台，rc=0）；
+             False = 服务已退出（rc=1，登记随之清理）。
+        """
+        eprint('Press Ctrl+C to stop log tail, service still running in background', '🔄')
+        reason = logtail.follow_log(log_path, service_pid=service_pid,
+                                    target_dir=abs_path, grace=grace, proc=proc)
+        hint = f'（服务仍在后台运行：hs kill {port}）'
+        if reason == logtail.REASON_SERVICE:
+            reg = Registry()           # 新快照：避免用构造期 _data 覆盖他方写入
+            entry = reg.find(port=port)
+            removed = bool(entry and entry.get('pid') == service_pid)
+            if removed:
+                reg.remove(port=port)
+            eprint(f'服务已退出（pid {service_pid}）⇒ 停止日志跟随'
+                   + ('，登记已清理' if removed else '（登记已不在）'), '🛑')
+            return False
+        if reason == logtail.REASON_PARENT:
+            eprint(f'父会话已结束 ⇒ 停止日志跟随{hint}', 'ℹ️')
+        elif reason == logtail.REASON_TARGET:
+            eprint(f'目标目录已不存在：{format_path(abs_path)} ⇒ 停止日志跟随{hint}', '⚠️')
+        elif reason == logtail.REASON_LOG:
+            eprint(f'日志文件被删除且 {grace:g}s 内未重建 ⇒ 停止日志跟随{hint}', '⚠️')
+        elif reason == logtail.REASON_SIGNAL:
+            eprint(f'收到终止信号 ⇒ 停止日志跟随{hint}', 'ℹ️')
+        elif reason == logtail.REASON_INTERRUPT:
+            print()
+            eprint(f'Log tail stopped, service http://{domain}:{port} still running in background', 'ℹ️')
+        elif reason == logtail.REASON_OUTPUT:
+            eprint(f'输出端已关闭 ⇒ 停止日志跟随{hint}', 'ℹ️')
         return True
+
+    def _foreground_wait(self, *, proc, abs_path, port, grace) -> bool:
+        """前台等待（与 daemon 同一看门狗口径）：父会话/目标目录消失即优雅停服。
+
+        旧实现 `proc.wait()` 无任何判据：会话消失后 runner 已 setsid 脱离，
+        外壳却永远等下去 ⇒ 「外壳僵死 + 服务无人管」。
+
+        SIGTERM / SIGHUP（`kill <pid>`、终端挂断）与 Ctrl+C 同样走优雅停服：
+        runner 是独立会话，外壳被默认处理杀掉后服务会变成无人管的孤儿（CL019 D3）。
+        """
+        eprint('Foreground mode: press Ctrl+C to stop the service', '🔄')
+        watch = logtail.ShellWatch(service_pid=proc.pid, target_dir=abs_path,
+                                   grace=grace, proc=proc)
+        stop = {'sig': None}
+
+        def _on_signal(signum, _frame):
+            stop['sig'] = signum
+
+        prev = {}
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            try:
+                prev[sig] = signal.getsignal(sig)
+                signal.signal(sig, _on_signal)
+            except (ValueError, OSError, RuntimeError, AttributeError):
+                prev.pop(sig, None)
+        try:
+            while True:
+                if _proc_exit_code(proc) is not None:
+                    return True
+                reason = logtail.REASON_SIGNAL if stop['sig'] is not None else watch.tick()
+                if reason in (logtail.REASON_PARENT, logtail.REASON_TARGET,
+                              logtail.REASON_SIGNAL):
+                    where = {logtail.REASON_PARENT: '父会话已结束',
+                             logtail.REASON_TARGET: '目标目录已不存在',
+                             logtail.REASON_SIGNAL: '收到终止信号'}[reason]
+                    eprint(f'{where} ⇒ 停止前台服务（pid {proc.pid}）', '⚠️')
+                    self._stop_foreground(proc, port)
+                    return True
+                time.sleep(logtail.TAIL_POLL)
+        except KeyboardInterrupt:
+            print()
+            eprint('Interrupt received, stopping service...', '🛑')
+            self._stop_foreground(proc, port)
+            eprint('Service closed', '✅')
+            return True
+        finally:
+            for sig, handler in prev.items():
+                try:
+                    signal.signal(sig, handler)
+                except (ValueError, OSError, RuntimeError):
+                    pass
+
+    def _stop_foreground(self, proc, port) -> None:
+        """优雅停服：SIGTERM → 0.5s → SIGKILL 进程组，然后清登记。"""
+        _terminate_runner(proc.pid)
+        self.registry.remove(port=port)
 
 
     # ── list ───────────────────────────────────────────

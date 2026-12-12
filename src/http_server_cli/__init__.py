@@ -25,5 +25,5 @@ Dependency
 Version: 1.6.0(2026-11-28)
 """
 
-__version__ = '1.7.1'
+__version__ = '1.7.2'
 __release_date__ = '2026-11-28'

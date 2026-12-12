@@ -22,7 +22,7 @@ import glob
 _UNKNOWN_HINTS = (
     (('-p', '--port', '--prot', '--portt', '--prt', '--post'), '指定端口: hs . -p <port>'),
     (('-i', '--index', '--idx', '--indx'), '指定首页: hs . -i <file>'),
-    (('-d', '--daemon', '--demon', '--deamon'), '后台运行: hs . -d（前台 tail 日志，Ctrl+C 仅退出 tail）'),
+    (('-d', '--daemon', '--demon', '--deamon'), '后台运行: hs . -d（前台跟随日志，Ctrl+C 仅退出跟随）'),
     (('-o', '--open', '--opne'), '启动后打开浏览器: hs . -o'),
     (('-f', '--foreground', '--fg'), '前台运行: hs . -f'),
     (('--json', '--jsonn'), 'JSON 输出: hs . --json'),
@@ -141,7 +141,7 @@ _HELP = """============================================================
 ── 日常预览 ──
   start [path]
             启动静态服务（path 默认当前目录）
-            -o 开浏览器 / -d 后台（前台 tail 日志）/ -i <file> 首页 /
+            -o 开浏览器 / -d 后台（前台跟随日志，外壳自愈）/ -i <file> 首页 /
             -p <port> 指定端口（1024-65535；被占用即失败退出，不自动漂移）
   <path>
             隐式启动简写（省略 start）：hs -o · hs ~/my-site -o · hs . -i app.html
@@ -216,12 +216,14 @@ _HELP = """============================================================
   --url              仅输出完整 URL 字符串（仅 start，与 --json 互斥）
   --inject-svc-state 为 HTML 响应注入 BOARD_SVC_STATE 服务状态块
                      （§2-17a 运行时通道；仅 start，默认关）
+  --tail-grace SEC   -d 日志跟随的外壳自愈容忍秒数（0-3600，默认 30；
+                     SIGTERM/父会话结束/服务退出/目录或日志消失后最多滞留 SEC 秒）
 
 📋 示例:
   hs -o                                  # 当前目录起服务 + 开浏览器
   hs ~/my-site -o                        # 指定目录
   hs . -i app.html -p 8099               # 指定首页 + 端口
-  hs . -d                                # 后台运行（前台 tail 日志）
+  hs . -d                                # 后台运行（前台跟随日志）
   hs list --short                        # "端口:路径" 清单
   hs status 8080                         # 查询端口状态
   hs kill 8080                           # 关闭服务
@@ -339,11 +341,17 @@ def _cmd_start(manager, args):
     parser.add_argument('--url', action='store_true')
     parser.add_argument('--inject-svc-state', dest='inject_svc_state', action='store_true',
                         help='为 HTML 响应注入 BOARD_SVC_STATE 服务状态块（§2-17a / CL009；默认关）')
+    parser.add_argument('--tail-grace', dest='tail_grace', type=float, default=None,
+                        metavar='SEC',
+                        help='-d 日志跟随的自愈容忍秒数（CL019；0=立即退出，默认 30）')
     parsed, unknown = _parse_known_args(parser, args, allow_html=True)
     # ── --url 与 --json 互斥 ──
     # 注: CLI 层互斥错误也走 stderr，保证 "$(hs . --url 2>/dev/null)" 不受污染
     if parsed.url and parsed.json:
         print('⚠️ --url and --json are mutually exclusive', file=sys.stderr)
+        sys.exit(2)
+    if parsed.tail_grace is not None and not (0 <= parsed.tail_grace <= 3600):
+        print('❌ --tail-grace must be between 0-3600', file=sys.stderr)
         sys.exit(2)
     # 处理 --index 通配符展开（Shell 展开为多个文件时取最近修改的）
     index_page = parsed.index
@@ -378,6 +386,7 @@ def _cmd_start(manager, args):
             index_page=index_page,
             port=parsed.port,
             inject_svc_state=parsed.inject_svc_state,
+            tail_grace=parsed.tail_grace,
         )
     except UsageError:
         sys.exit(2)  # 端口越界等用法错误（D4 / D9e）
