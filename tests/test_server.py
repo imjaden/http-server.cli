@@ -51,6 +51,10 @@ def _mock_system_calls(monkeypatch):
     # get_pid_by_lsof 是 server.status() 内惰性导入（from utils import），
     # 挂 utils 源即可生效
     monkeypatch.setattr('http_server_cli.utils.get_pid_by_lsof', lambda p: [])
+    # CL019：默认不真跟随日志 —— mock 的 pid（99999）在真实 is_process_alive 下已死，
+    # 真跟随会立刻按 service-exited 退出并清登记；daemon 专项用例自行 patch follow_log。
+    monkeypatch.setattr('http_server_cli.server.logtail.follow_log',
+                        lambda *a, **kw: 'interrupt')
 
 # ── start ──────────────────────────────────────────────
 
@@ -230,20 +234,43 @@ class TestStatus:
 class TestDaemon:
     """daemon 模式专用测试"""
 
-    def test_daemon_starts_tail(self, monkeypatch, temp_project, capsys):
-        """daemon=True 时应进入 tail -f 日志查看"""
-        tail_called = []
-        monkeypatch.setattr('http_server_cli.server.subprocess.run',
-                            lambda cmd, **kw: tail_called.append(cmd))
+    def test_daemon_enters_log_follow(self, monkeypatch, temp_project, capsys):
+        """CL019：daemon=True 走自有日志跟随（不再拉 `tail -f` 子进程）。
+
+        旧实现 `subprocess.run(['tail','-f',...])` 是 CL496 孤儿证据的根源：
+        日志轮转/服务已死/父会话消失都不会让 tail 退出。
+        """
+        calls = []
+
+        def _fake_follow(log_path, **kw):
+            calls.append((log_path, kw))
+            return 'interrupt'
+
+        def _no_run(cmd, **kw):
+            raise AssertionError(f'不得再拉 tail 子进程: {cmd}')
+
+        monkeypatch.setattr('http_server_cli.server.logtail.follow_log', _fake_follow)
+        monkeypatch.setattr('http_server_cli.server.subprocess.run', _no_run)
         mgr = ServerManager()
-        mgr.start(path=temp_project, daemon=True)
-        assert any('tail' in str(c) for c in tail_called)
+        assert mgr.start(path=temp_project, daemon=True) is True
+        assert calls, 'daemon 模式须进入日志跟随'
+        log_path, kw = calls[0]
+        assert log_path.endswith('.log')
+        assert kw['service_pid'] == 99999
+
+    def test_daemon_shell_exits_on_service_exit(self, monkeypatch, temp_project, capsys):
+        """CL019：跟随期间服务退出 ⇒ 外壳返回 False（rc=1）并清理登记。"""
+        monkeypatch.setattr('http_server_cli.server.logtail.follow_log',
+                            lambda *a, **kw: 'service-exited')
+        mgr = ServerManager()
+        assert mgr.start(path=temp_project, daemon=True) is False
+        err = capsys.readouterr().err
+        assert '服务已退出' in err
 
     def test_daemon_catches_keyboard_interrupt(self, monkeypatch, temp_project, capsys):
         """Ctrl+C 时应提示服务仍在运行"""
-        def _tail_that_raises(*a, **kw):
-            raise KeyboardInterrupt()
-        monkeypatch.setattr('http_server_cli.server.subprocess.run', _tail_that_raises)
+        monkeypatch.setattr('http_server_cli.server.logtail.follow_log',
+                            lambda *a, **kw: 'interrupt')
         mgr = ServerManager()
         mgr.start(path=temp_project, daemon=True)
         captured = capsys.readouterr()
