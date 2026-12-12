@@ -125,8 +125,9 @@ hs kill-all                 # Kill all
 | `hs . -i './snapshots/*.html' [-o]` | Glob → most recently modified file |
 | `hs /path/to/file.html [-o]` | HTML file path → auto-extract directory + set index |
 | `hs /path/snapshots/*.html [-o]` | Path glob → most recent file |
-| `hs start [path] [-o] [-d] [-f] [-i <file>] [-p <port>]` | Full form of `hs .` |
+| `hs start [path] [-o] [-d] [-f] [-i <file>] [-p <port>] [--tail-grace <sec>]` | Full form of `hs .` |
 | `hs . -p 8099 [-o]` | Pin the port (1024-65535; exits 1 if busy — no auto-drift). A just-released port (TIME_WAIT residual) is reusable immediately |
+| `hs . -d --tail-grace 5` | `-d` log follow is self-healing: no `tail` child process; shell exits within `--tail-grace` seconds (default 30, 0 = immediately) once the service dies / the parent session or target directory goes away / the log file is deleted; SIGTERM also exits cleanly. Port conflict after the pre-check still fails rc=1 without registering or leaving a shell |
 | `hs start <dir> --inject-svc-state` | Also inject a runtime `BOARD_SVC_STATE` JSON block into every HTML response (service-status channel, §2-17a; off by default) |
 
 ### View

@@ -1,5 +1,5 @@
 name: http-server.cli
-version: 1.7.1
+version: 1.7.2
 description: 基于 python3 -m http.server 的本地 HTTP 服务管理器。自动分配端口、追踪项目映射、管理服务生命周期、智能首页跳转、进程资源监控。
 date: 2026-06-23
 author: IRIS
@@ -51,9 +51,24 @@ specs:
             given: 端口 8080 空闲
             when: 执行 hs start . -d
             then:
-              - 服务启动后进入 tail -f 日志查看
-              - Ctrl+C 时日志查看停止，服务仍在后台运行
+              - 服务启动后进入前台日志跟随（自有实现，不拉 tail 子进程）
+              - Ctrl+C 时日志跟随停止，服务仍在后台运行
               - registry 条目 daemon 字段为 true
+
+          - name: daemon 外壳自愈（HTTP-SERVER-CL019）
+            given: 已执行 hs start . -d --tail-grace 5
+            when: 服务退出 / 父会话结束 / 目标目录或日志文件消失 / 外壳收到 SIGTERM
+            then:
+              - 外壳在 5 秒内退出（SIGTERM/父会话类退出后服务仍在后台）
+              - 服务退出时外壳 rc=1 且清理该 registry 条目
+              - 外壳不存在任何子进程（无 tail 孤儿）
+
+          - name: 启动就绪失败（端口冲突 TOCTOU）
+            given: 预检通过但 runner 绑定端口失败（Errno 48）
+            when: 执行 hs start . -d -p <port>
+            then:
+              - rc=1，stderr 给出「启动失败：runner 退出」与日志末行
+              - 不打印 ✅、不写 registry、不进入日志跟随、不残留 runner 进程
 
           - name: 指定路径启动
             given: 端口 8080 空闲，路径 /tmp/project 存在

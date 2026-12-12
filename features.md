@@ -10,7 +10,7 @@
 
 ## CLI 命令
 
-1. `hs start [path]` — 启动服务，选项: `-o` 打开浏览器 / `-d` 分离运行（前台 tail 日志）/ `-f` 前台 / `-i <file>` 首页 / `-p <port>` 指定端口（1024-65535；被占用即失败退出，不漂移）✅ — `documents/hs-cli-design-v1.0-20260624.md`
+1. `hs start [path]` — 启动服务，选项: `-o` 打开浏览器 / `-d` 分离运行（前台跟随日志，外壳自愈）/ `-f` 前台 / `-i <file>` 首页 / `-p <port>` 指定端口（1024-65535；被占用即失败退出，不漂移）/ `--tail-grace <sec>` 自愈容忍秒数（0-3600，默认 30）✅ — `documents/hs-cli-design-v1.0-20260624.md`
 2. `hs .` — 快捷启动当前目录（等价 `hs start .`）✅
 3. `hs <name>` — 书签名称启动（自动解析为 `hs start <path>`）✅
 4. `hs list [--port|--path|--short] [--json]` — 列出运行中服务 ✅
@@ -28,6 +28,7 @@
 16. 参数面加固 — 写 / 破坏性命令遇未知 flag 或多余位置参数 → **exit 2 且不执行副作用**（`hs prune --bogus` 不删、`hs <dir> --prot 8080` 不起服务）；`-h/--help`·`-v/--version` 任意位置识别；裸 `hs` 打印用法 exit 2（不再静默起服务）✅ — HTTP-SERVER-CL007
 17. `hs prune` 汇总行 — 末尾输出「已删 N / 保留 N」（`--json` 增 `kept`，additive）✅ — HTTP-SERVER-CL007
 18. `hs start --inject-svc-state` — 开启后在每次 HTML 响应中注入 `BOARD_SVC_STATE` 服务状态块（§2-17a；默认关）✅ — HTTP-SERVER-CL009
+19. `hs start -d` 外壳自愈 — 日志跟随改自有实现（**不再拉 `tail` 子进程**，轮转/重建自动切新文件）；看门狗在服务退出 / 父会话结束 / 目标目录或日志消失后按 `--tail-grace`（默认 30s）退出，`kill` 外壳（SIGTERM/SIGHUP）亦优雅退出；启动就绪门（runner 未绑上端口即崩）⇒ rc=1、不登记、不留外壳 ✅ — HTTP-SERVER-CL019
 
 ## 书签系统
 

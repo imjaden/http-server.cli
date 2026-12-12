@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.2 (2026-12-12)
+
+### Fixed
+- **`hs start -d` 外壳不自愈、残留 `tail` 孤儿（HTTP-SERVER-CL019）** — 对接 script-miner 缺陷转交件（CL496：一次验证后留 3 个 `hs start` 外壳 + 8 条 `tail -f`，空转约 29 小时；其中一条外壳最后输出即 `OSError: [Errno 48] Address already in use`）：
+  - **日志跟随去子进程**：新增 `src/http_server_cli/logtail.py`，用进程内自有跟随（增量读 + 轮转/重建自动切新文件 ≈ `tail -F`）替代 `subprocess.run(['tail','-f',log])` ⇒ 结构上不可能残留 `tail` 孤儿
+  - **启动就绪门**：`Popen` 后等 runner 打印 `Starting HTTP server on`（≤2s）；窗口内 runner 退出（典型端口冲突 TOCTOU）⇒ `rc=1`、stderr 带日志末行、**不登记、不进跟随、不留外壳**（旧实现打印 ✅ 后靠 tail 僵死）
+  - **看门狗**：服务退出 / 父会话结束（`os.getppid()` 变化）/ 目标目录或日志文件消失 / SIGTERM·SIGHUP 均使外壳退出；异常条件须连续满 `--tail-grace` 秒（新增 flag，0-3600，默认 30，0=立即），日志轮转的瞬时缺口不误杀
+  - **跟随边界**：日志在进入跟随前已被删/轮转 ⇒ 按「日志缺失」计时退出（旧实现在此 `FileNotFoundError` 打穿外壳：traceback + 登记遗留）；`copytruncate` 截断后自动回卷重跟
+  - **foreground**：裸 `proc.wait()` 改为同一看门狗；父会话/目录消失、SIGTERM/SIGHUP（`kill <pid>`、终端挂断）时优雅停服（SIGTERM→SIGKILL 进程组）并清登记
+  - **退出码**：就绪失败/跟随中服务退出 ⇒ 1；父会话消失、信号、Ctrl+C ⇒ 0（服务仍在后台，提示 `hs kill <port>`）
+  - 用例 746 → 774（`tests/test_cl019_shell_selfheal.py` 27 例 + daemon 三例改写为「不得拉 tail」契约）；`scripts/cl019-verify.py` 真机核查 A1–A8（A1 用「已 bind 未 listen」制造真 TOCTOU；A4/A5/A6 收紧到 rc 与「无 traceback」）
+
 ## 1.7.1 (2026-12-09)
 
 ### Docs

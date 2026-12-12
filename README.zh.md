@@ -125,8 +125,9 @@ hs kill-all                 # 一键全关
 | `hs . -i './snapshots/*.html' [-o]` | 通配符 → 取最近修改的文件 |
 | `hs /path/to/file.html [-o]` | HTML 文件 → 自动提取目录 + 设 index |
 | `hs /path/snapshots/*.html [-o]` | 路径通配符 → 取最近文件 |
-| `hs start [path] [-o] [-d] [-f] [-i <file>] [-p <port>]` | `hs .` 的完整形式 |
+| `hs start [path] [-o] [-d] [-f] [-i <file>] [-p <port>] [--tail-grace <sec>]` | `hs .` 的完整形式 |
 | `hs . -p 8099 [-o]` | 指定端口（1024-65535；被占用即失败退出 1，不自动漂移）。刚释放的端口（TIME_WAIT 残留）可直接复用 |
+| `hs . -d --tail-grace 5` | `-d` 日志跟随自愈：不拉 `tail` 子进程；服务退出 / 父会话或目标目录消失 / 日志文件被删后，外壳在 `--tail-grace` 秒内退出（默认 30，0=立即）；SIGTERM 亦优雅退出。预检之后才发生的端口冲突仍 rc=1 且不登记、不留外壳 |
 | `hs start <dir> --inject-svc-state` | 同时在每个 HTML 响应注入运行时 `BOARD_SVC_STATE` JSON 块（服务状态通道，§2-17a；默认关） |
 
 ### 查看
