@@ -19,7 +19,8 @@
 >
 > hs 是独立工具，与 npm 的 http-server 包无关。
 
-- [x] **零外部依赖** — 仅需 Python 3.7+，macOS/Linux/Windows（`pip install http-server-cli`）
+- [x] **零外部依赖** — 仅需 Python 3.9+，macOS/Linux/Windows（`pip install http-server-cli`）
+  - Linux 目前由 CI 覆盖（Ubuntu + Python 3.12），未做真机验收；macOS 为本机验收环境。
 - [x] **自动端口 + 智能首页** — 默认 8080，冲突自动递增；无 index.html 时自动打开最近修改的 html；支持 `-i` 指定（`hs -o`）
 - [x] **项目管理** — 追踪路径↔端口映射、监控 CPU/内存、JSON 输出（`hs list`）
 - [x] **多种启动模式** — daemon 后台或 foreground 前台（`-d`/`-f`）

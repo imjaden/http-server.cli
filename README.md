@@ -19,7 +19,8 @@
 >
 > hs is an independent tool — unrelated to the npm package "http-server".
 
-- [x] **Zero External Dependencies** — Python 3.7+, macOS/Linux/Windows (`pip install http-server-cli`)
+- [x] **Zero External Dependencies** — Python 3.9+, macOS/Linux/Windows (`pip install http-server-cli`)
+  - Linux 目前由 CI 覆盖（Ubuntu + Python 3.12），未做真机验收；macOS 为本机验收环境。
 - [x] **Auto Port + Smart Index** — Default 8080, auto-increment on conflict; auto-open most-recent HTML when no index.html; specify with `-i` (`hs -o`)
 - [x] **Project Management** — Track port↔path mapping, monitor CPU/memory, JSON output (`hs list`)
 - [x] **Multiple Launch Modes** — Daemon or foreground (`-d`/`-f`)
