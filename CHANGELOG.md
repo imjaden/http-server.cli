@@ -4,6 +4,11 @@
 
 _（待发版：随手追加，不冻结。发版时把本节条目剪到新版本节，并把新节标 `Released:`。）_
 
+## 1.7.3 (2026-12-13)
+
+### Fixed
+- **装上就能用的前提被写错了（Python 版本）** — 之前包元数据声明 `Python >=3.7`、还列了 3.7 / 3.8 的 classifier，但代码在运行时用了 `list[dict]` 这类新式注解（`bookmark.py:166`、`services.py:313`、`mcp.py:31` 等，未加 `from __future__ import annotations`）⇒ 在 3.7 / 3.8 上 `pip install` 会成功、而 `hs` 一跑就 `TypeError: 'type' object is not subscriptable`。现在元数据与 README 一并改为 **Python 3.9+**，classifier 只保留 3.9–3.13；并补 3 条打包守卫用例（下限 ≥3.9、classifier 不得低于下限、spec / CHANGELOG / 包内版本三处一致），任意一处漏改即红。
+
 ## 1.7.2 (2026-12-12)
 
 Released: PyPI 1.7.2 · tag v1.7.2 · CI https://github.com/imjaden/http-server.cli/actions/runs/49071553010
