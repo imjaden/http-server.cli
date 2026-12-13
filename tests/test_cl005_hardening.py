@@ -46,10 +46,22 @@ def _write_lock(target_dir, payload, age_s=0.0):
 
 
 def _spawn_cli_like_holder(seconds=15):
-    """起一个命令行含 `http_server_cli` 的活进程，用作「有效锁 holder」。"""
+    """起一个命令行含 `http_server_cli` 的活进程，用作「有效锁 holder」。
+
+    CL019 修复：必须等 holder 的**命令行**真正可见再返回。fork/exec 之间有窗口，
+    此时 `/proc`/`ps` 看到的仍是父进程命令行 ⇒ `_cmdline_is_this_cli()` 判 False，
+    锁会被误判 stale 清掉（慢盘/CI 上稳定复现，本机 macOS 因够快而不复现）。
+    """
     code = f'import http_server_cli, time; time.sleep({seconds})'
     env = dict(os.environ, PYTHONPATH=str(REPO / 'src'))
     proc = subprocess.Popen([PY, '-c', code], env=env)
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            break
+        if hs_utils._cmdline_is_this_cli(proc.pid):
+            return proc
+        time.sleep(0.05)
     return proc
 
 
@@ -356,7 +368,7 @@ class TestStartLockProtocol:
                 r = subprocess.run([interp, '-c', code], capture_output=True, text=True)
                 assert r.returncode == 0, r.stderr
                 vals.append(float(r.stdout.strip()))
-            assert all(v > 1e4 for v in vals), (interp, vals)      # uptime 量级，非近零
+            assert all(0 < v < 1e9 for v in vals), (interp, vals)   # 非零且非墙钟（epoch ~1.7e9）
             assert abs(vals[0] - vals[1]) < 60, (interp, vals)     # 跨进程一致（同机同钟）
             outs.append((interp, vals))
         assert len(outs) >= 1

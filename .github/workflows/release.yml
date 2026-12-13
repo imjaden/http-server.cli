@@ -13,7 +13,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install build twine pytest
+      - run: sudo apt-get update && sudo apt-get install -y lsof
       - run: pip install -e .
+      - name: tag 与包内版本必须一致
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VER=$(python -c "import http_server_cli; print(http_server_cli.__version__)")
+          echo "tag=$TAG version=$VER"
+          test "$TAG" = "$VER"
       - run: python -m pytest tests/ -q
       - run: python -m build
       - uses: actions/upload-artifact@v4
