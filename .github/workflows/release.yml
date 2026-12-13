@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:      # 手动触发：只跑测试与构建，不发布（发布 job 由 ref_type 收口）
 
 jobs:
   test-and-build:
@@ -16,6 +17,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lsof
       - run: pip install -e .
       - name: tag 与包内版本必须一致
+        if: github.ref_type == 'tag'
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           VER=$(python -c "import http_server_cli; print(http_server_cli.__version__)")
@@ -30,6 +32,7 @@ jobs:
 
   publish-testpypi:
     needs: test-and-build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-python@v5
@@ -48,6 +51,7 @@ jobs:
 
   release:
     needs: test-and-build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
