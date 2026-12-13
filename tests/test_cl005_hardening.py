@@ -278,10 +278,19 @@ class TestStartLockProtocol:
         self._fast(monkeypatch)
         holder = _spawn_cli_like_holder()
         try:
-            _write_lock(temp_project, {'path': _abs(temp_project), 'pid': holder.pid,
-                                       'started_mono': hs_utils.mono_now(),
-                                       'started_at': '2026-09-23 00:00:00'})
-            assert ServerManager().start(path=temp_project) is False
+            lf = _write_lock(temp_project, {'path': _abs(temp_project), 'pid': holder.pid,
+                                            'started_mono': hs_utils.mono_now(),
+                                            'started_at': '2026-09-23 00:00:00'})
+            ok = ServerManager().start(path=temp_project) is False
+            if not ok:      # 诊断（CI 平台差异时才触发）
+                print('DBG t17 holder.poll()=', holder.poll(),
+                      'pid=', holder.pid,
+                      'alive=', hs_utils.is_process_alive(holder.pid),
+                      'cmdline_ok=', hs_utils._cmdline_is_this_cli(holder.pid),
+                      'info=', hs_utils.get_process_info(holder.pid),
+                      'lock=', Path(lf).read_text(encoding='utf-8') if Path(lf).exists() else None,
+                      'mono_now=', hs_utils.mono_now())
+            assert ok
             captured = capsys.readouterr()
             assert '另一实例正在启动' in captured.err
             assert os.path.exists(hs_utils.lock_path(_abs(temp_project)))   # 他人锁未被删
@@ -294,10 +303,17 @@ class TestStartLockProtocol:
         self._fast(monkeypatch)
         holder = _spawn_cli_like_holder()
         try:
-            _write_lock(temp_project, {'path': _abs(temp_project), 'pid': holder.pid,
-                                       'started_mono': hs_utils.mono_now() + 1e6,
-                                       'started_at': '2026-09-23 00:00:00'})
-            assert ServerManager().start(path=temp_project) is False
+            lf27 = _write_lock(temp_project, {'path': _abs(temp_project), 'pid': holder.pid,
+                                             'started_mono': hs_utils.mono_now() + 1e6,
+                                             'started_at': '2026-09-23 00:00:00'})
+            ok27 = ServerManager().start(path=temp_project) is False
+            if not ok27:
+                print('DBG t27 holder.poll()=', holder.poll(), 'pid=', holder.pid,
+                      'alive=', hs_utils.is_process_alive(holder.pid),
+                      'cmdline_ok=', hs_utils._cmdline_is_this_cli(holder.pid),
+                      'info=', hs_utils.get_process_info(holder.pid),
+                      'lock=', Path(lf27).read_text(encoding='utf-8') if Path(lf27).exists() else None)
+            assert ok27
             capsys.readouterr()
             assert os.path.exists(hs_utils.lock_path(_abs(temp_project)))   # 负龄锁被保留
         finally:

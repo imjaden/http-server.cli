@@ -156,6 +156,8 @@ class TestPortProbe:
 
 class TestLsofListenOnly:
 
+    @pytest.mark.skipif(sys.platform != 'darwin',
+                        reason='get_pid_by_lsof 仅 darwin 实现（utils.py:222 非 darwin 直接返回 []）')
     def test_t13_listen_only_filters_established(self):
         """T13：默认口径含 ESTABLISHED，listen_only=True 仅 LISTEN（既有调用点行为不变）。"""
         srv = socket.socket()
