@@ -400,8 +400,11 @@ def get_process_info(pid: int) -> Optional[dict]:
     if not pid or not is_process_alive(pid):
         return None
     try:
+        # `-ww`（两次 -w）= 不截断命令行。缺它时 Linux 的 ps 会把 args 截到 80 列，
+        # 尾部 token（常见是 `-c <代码>`）被切掉 ⇒ `_cmdline_is_this_cli()` 误判 pid 复用，
+        # 启动锁被当 stale 清掉（HTTP-SERVER-CL019 发布门在 ubuntu CI 上实测）。
         result = subprocess.run(
-            ['ps', '-p', str(pid), '-o', 'user=,args='],
+            ['ps', '-ww', '-p', str(pid), '-o', 'user=,args='],
             capture_output=True, text=True, timeout=5,
             encoding='utf-8', errors='ignore',
         )

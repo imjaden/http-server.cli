@@ -389,6 +389,28 @@ class TestStartLockProtocol:
             outs.append((interp, vals))
         assert len(outs) >= 1
 
+    def test_t26b_long_cmdline_is_not_truncated(self):
+        """F-2b：长命令行必须完整可读 —— Linux `ps` 默认截 80 列，截断会让
+        `_cmdline_is_this_cli()` 误判 pid 复用（CL019 发布门在 ubuntu CI 实测）。"""
+        marker = 'MARKER_TAIL_9f3'
+        code = (f'import http_server_cli, time; time.sleep(15); # {marker} ' + 'x' * 200)
+        env = dict(os.environ, PYTHONPATH=str(REPO / 'src'))
+        proc = subprocess.Popen([PY, '-c', code], env=env)
+        try:
+            deadline = time.time() + 10
+            info = None
+            while time.time() < deadline:
+                info = hs_utils.get_process_info(proc.pid)
+                if info and marker in (info.get('command') or ''):
+                    break
+                time.sleep(0.05)
+            assert info, '进程信息不可读'
+            assert marker in info['command'], ('命令行被截断', info['command'])
+            assert hs_utils._cmdline_is_this_cli(proc.pid) is True
+        finally:
+            proc.kill()
+            proc.wait()
+
     def test_src_does_not_use_time_monotonic(self):
         """AST 级检查：代码里不得出现 time.monotonic（docstring 中的反例说明不算）。"""
         import ast

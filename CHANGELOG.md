@@ -14,7 +14,7 @@ _（待发版：随手追加，不冻结。发版时把本节条目剪到新版�
   - **跟随边界**：日志在进入跟随前已被删/轮转 ⇒ 按「日志缺失」计时退出（旧实现在此 `FileNotFoundError` 打穿外壳：traceback + 登记遗留）；`copytruncate` 截断后自动回卷重跟
   - **foreground**：裸 `proc.wait()` 改为同一看门狗；父会话/目录消失、SIGTERM/SIGHUP（`kill <pid>`、终端挂断）时优雅停服（SIGTERM→SIGKILL 进程组）并清登记
   - **退出码**：就绪失败/跟随中服务退出 ⇒ 1；父会话消失、信号、Ctrl+C ⇒ 0（服务仍在后台，提示 `hs kill <port>`）
-  - 用例 746 → 774（`tests/test_cl019_shell_selfheal.py` 27 例 + daemon 三例改写为「不得拉 tail」契约）；`scripts/cl019-verify.py` 真机核查 A1–A8（A1 用「已 bind 未 listen」制造真 TOCTOU；A4/A5/A6 收紧到 rc 与「无 traceback」）
+  - 用例 746 → 775（`tests/test_cl019_shell_selfheal.py` 27 例 + daemon 三例改写为「不得拉 tail」契约 + 发布门追补 1 例：长命令行不得被 `ps` 截断）；`scripts/cl019-verify.py` 真机核查 A1–A8（A1 用「已 bind 未 listen」制造真 TOCTOU；A4/A5/A6 收紧到 rc 与「无 traceback」）
 
 ## 1.7.1 (2026-12-09)
 
