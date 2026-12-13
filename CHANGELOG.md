@@ -6,6 +6,8 @@ _（待发版：随手追加，不冻结。发版时把本节条目剪到新版�
 
 ## 1.7.2 (2026-12-12)
 
+Released: PyPI 1.7.2 · tag v1.7.2 · CI https://github.com/imjaden/http-server.cli/actions/runs/49071553010
+
 ### Fixed
 - **`hs start -d` 外壳不自愈、残留 `tail` 孤儿（HTTP-SERVER-CL019）** — 对接 script-miner 缺陷转交件（CL496：一次验证后留 3 个 `hs start` 外壳 + 8 条 `tail -f`，空转约 29 小时；其中一条外壳最后输出即 `OSError: [Errno 48] Address already in use`）：
   - **日志跟随去子进程**：新增 `src/http_server_cli/logtail.py`，用进程内自有跟随（增量读 + 轮转/重建自动切新文件 ≈ `tail -F`）替代 `subprocess.run(['tail','-f',log])` ⇒ 结构上不可能残留 `tail` 孤儿
