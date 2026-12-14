@@ -17,3 +17,7 @@ handoff:
   enabled: true
   doc: documents/handoff/handoff-http-server.cli-review.md
   updated_at: '2026-08-23'
+governance:
+  knowledge:
+    taxonomy: web/knowledge/taxonomy.json
+    site: web/knowledge

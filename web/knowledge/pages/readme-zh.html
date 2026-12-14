@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<!-- hm-docs-src-sha256: de150f114fc6298a2edad1b977b25eeadd37edc322b7d64ab3601757e2e8b7c9 -->
+<html lang="zh-CN">
+<head>
+<meta name="generator" content="html-gen v3.14+tpl79925cdd">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>http-server.cli · 中文说明（README.zh）</title>
+<link rel="icon" type="image/png" href="/static/img/favicon.png" data-favicon-chain="1">
+<style>
+/* ═══════════════════════════════════════════
+   style-guide.css
+   Layer 1 — CSS 变量 + 基础组件
+   来源：favorite-manager/index.html 深色主题
+   版本：1.0(2026-07-01)
+   ═══════════════════════════════════════════ */
+
+:root {
+  --cobalt-50: #eef2ff;
+  --cobalt-100: #e0e7ff;
+  --cobalt-400: #818cf8;
+  --cobalt-500: #6366f1;
+  --cobalt-600: #4f46e5;
+  --cobalt-700: #4338ca;
+  --cobalt-800: #3730a3;
+  --cobalt-900: #312e81;
+  --cobalt-950: #1e1b4b;
+  --accent-400: #facc15;
+  --accent-500: #eab308;
+  --accent-600: #ca8a04;
+  --hl-bg: rgba(250, 204, 21, .18);
+  --hl-fg: #fde68a;
+  --surface-800: #1e1e2e;
+  --surface-850: #181825;
+  --surface-900: #11111b;
+  --surface-950: #0a0a14;
+  --text-primary: #f0f0f0;
+  --text-body: #e0e0e0;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --text-faint: #555555;
+  --border-strong: #2a2a3e;
+  --border-soft: #1a1a2e;
+  --code-bg: #0d0d1a;
+  --code-text: #b0b0c0;
+  --code-cmd: #e0e0e0;
+  --hero-title-from: #ffffff;
+  --gh-corner-fill: rgba(0,0,0,0.41);
+  --gh-octocat: var(--text-secondary);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+}
+
+/* ── Light Theme（浅色变量组；模板页另有局部覆盖，此处为基座） ── */
+:root.light {
+  --surface-950: #f5f5f5;
+  --surface-900: #ffffff;
+  --surface-850: #f0f0f0;
+  --surface-800: #e8e8e8;
+  --cobalt-950: #eef2ff;
+  --cobalt-600: #6366f1;
+  --cobalt-700: #4338ca;
+  --cobalt-400: #6366f1;
+  --cobalt-300: #818cf8;
+  --text-primary: #1f2328;
+  --text-body: #333333;
+  --text-secondary: #57606a;
+  --text-muted: #6e7681;
+  --text-faint: #8b949e;
+  --border-strong: #d0d7de;
+  --border-soft: #e5e7eb;
+  --code-bg: #f6f8fa;
+  --code-text: #57606a;
+  --code-cmd: #1f2328;
+  --hl-bg: rgba(250, 204, 21, .45);
+  --hl-fg: #5a4600;
+  --hero-title-from: #1f2328;
+  --gh-corner-fill: rgba(0,0,0,0.75);
+  --gh-octocat: #ffffff;
+}
+:root.light body { color: var(--text-body); background: var(--surface-950); }
+:root.light h1 { color: var(--text-primary); }
+:root.light h2 { color: var(--text-body); }
+:root.light h3 { color: #333333; }
+:root.light a { color: var(--cobalt-600); }
+:root.light a:hover { color: var(--cobalt-700); }
+:root.light code { background: rgba(0,0,0,0.06); color: #555555; }
+:root.light pre { background: #f0f0f0; border-color: #dddddd; color: #333333; }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  background: var(--surface-950);
+  color: var(--text-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font-size: 1.4rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem; }
+h2 { font-size: 1.15rem; font-weight: 600; color: var(--text-body); margin: 1.25rem 0 0.5rem; }
+h3 { font-size: 1rem; font-weight: 600; color: #d0d0d0; margin: 1rem 0 0.4rem; }
+p  { margin-bottom: 0.6rem; }
+a { color: var(--cobalt-400); text-decoration: none; }
+a:hover { color: var(--cobalt-500); text-decoration: underline; }
+code {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  background: rgba(255,255,255,0.06);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+mark.hl {
+  background: var(--hl-bg);
+  color: var(--hl-fg);
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+}
+pre {
+  background: #0d0d1a;
+  border: 1px solid #2a2a3e;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+pre code { background: none; padding: 0; }
+
+/* ── Data Table ── */
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--surface-900);
+  border-bottom: 1px solid #2a2a3e;
+  padding: 8px 10px; text-align: left; font-size: 0.7rem; font-weight: 600;
+  color: #9ca3af; text-transform: uppercase; letter-spacing: 0.05em;
+  white-space: nowrap; user-select: none;
+}
+.data-table th.sortable { cursor: pointer; }
+.data-table th.sortable::after { content: ' \25bc'; font-size: 10px; color: #555; }
+.data-table th.sort-asc::after { content: ' \25b2'; color: var(--cobalt-400); }
+.data-table th.sort-desc::after { content: ' \25bc'; color: var(--cobalt-400); }
+.data-table td {
+  padding: 8px 10px; border-bottom: 1px solid #1a1a2e;
+  font-size: 0.8rem; vertical-align: middle;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.data-table tr { transition: background 0.15s; }
+.data-table tbody tr:hover { background: rgba(79,70,229,0.08); }
+.data-table tbody tr.selected { background: rgba(79,70,229,0.15); }
+
+/* ── Badges ── */
+.badge-red    { background: #3b1f1f; color: #f87171; }
+.badge-yellow { background: #3b351f; color: #fbbf24; }
+.badge-blue   { background: #1e3a5f; color: #60a5fa; }
+.badge-black  { background: #1a1a1a; color: #9ca3af; border: 1px solid #333; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: var(--radius-full); font-size: 0.7rem; margin: 1px; }
+
+/* ── Tag Pill ── */
+.tag-pill {
+  display: inline-block; padding: 1px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.7rem; margin: 1px;
+  cursor: pointer; transition: opacity 0.15s;
+}
+.tag-pill:hover { opacity: 0.8; }
+
+/* ── Input ── */
+.input-dark {
+  background: #0f0f1a;
+  border: 1px solid #2a2a3e;
+  color: #e0e0e0;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  outline: none;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+.input-dark:focus { border-color: var(--cobalt-600); box-shadow: 0 0 0 2px rgba(79,70,229,0.2); }
+.input-dark::placeholder { color: #555; }
+
+/* ── Buttons ── */
+.btn {
+  padding: 6px 14px; border-radius: var(--radius-md);
+  border: none; cursor: pointer; font-size: 0.8rem;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.btn-primary { background: var(--cobalt-600); color: white; }
+.btn-primary:hover { background: var(--cobalt-700); }
+.btn-danger { background: #dc2626; color: white; }
+.btn-danger:hover { background: #b91c1c; }
+.btn-ghost {
+  background: transparent; color: #9ca3af;
+  border: 1px solid #2a2a3e;
+}
+.btn-ghost:hover { color: #e0e0e0; border-color: #555; }
+.btn-sm { padding: 3px 10px; font-size: 0.72rem; }
+
+/* ── Pager ── */
+.pager { display: flex; gap: 4px; justify-content: center; align-items: center; margin-top: 16px; }
+.pager button { min-width: 32px; }
+
+/* ── Batch Bar ── */
+.batch-bar {
+  display: none;
+  background: var(--cobalt-950);
+  border: 1px solid var(--cobalt-700);
+  border-radius: var(--radius-lg);
+  padding: 10px 16px; margin-bottom: 12px;
+  align-items: center; gap: 12px;
+}
+.batch-bar.active { display: flex; }
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: none; align-items: center; justify-content: center;
+  z-index: 100;
+}
+.modal-overlay.active { display: flex; }
+.modal-box {
+  background: var(--surface-900);
+  border-radius: var(--radius-xl);
+  padding: 20px 24px;
+  width: 420px; max-width: 90vw;
+  border: 1px solid #2a2a3e;
+}
+.modal-box h3 { font-size: 0.9rem; font-weight: 700; color: #f0f0f0; margin-bottom: 12px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+/* ── Utility ── */
+.card { background: var(--surface-900); border: 1px solid #1a1a2e; border-radius: var(--radius-lg); overflow: hidden; }
+.wrapper { max-width: 1400px; margin: 0 auto; padding: 16px 20px; }
+.flex { display: flex; }
+.flex-1 { flex: 1; }
+.gap-2 { gap: 8px; }
+.gap-3 { gap: 12px; }
+.mb-3 { margin-bottom: 12px; }
+.text-xs { font-size: 0.75rem; }
+.text-gray { color: #9ca3af; }
+.w-full { width: 100%; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2a2a3e; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #3a3a5e; }
+
+</style>
+<style>
+.doc-wrapper { display: flex; min-height: 100vh; }
+.doc-sidebar {
+  width: 260px; min-width: 260px;
+  background: var(--surface-900);
+  border-right: 1px solid #2a2a3e;
+  flex-direction: column;
+  position: sticky; top: 0; height: 100vh;
+  overflow-y: auto;
+  transition: width 0.25s, min-width 0.25s;
+}
+
+/* ── Bare mode: 默认隐藏侧边栏/工具栏，URL 入参驱动显示 ── */
+.doc-sidebar { display: none; }
+.top-toolbar { display: none; }
+body.show-sidebar .doc-sidebar { display: flex; }
+body.show-toolbar .top-toolbar { display: flex; }
+.doc-sidebar.collapsed { width: 48px; min-width: 48px; }
+.doc-sidebar-resize {
+  position: absolute; right: -4px; top: 0; bottom: 0; width: 8px;
+  cursor: col-resize; z-index: 20; transition: background 0.15s;
+}
+.doc-sidebar-resize:hover, .doc-sidebar-resize.active { background: var(--cobalt-600); opacity: 0.4; }
+.doc-sidebar.collapsed .doc-sidebar-header,
+.doc-sidebar.collapsed .doc-toc,
+.doc-sidebar.collapsed .doc-sidebar-footer { display: none; }
+.doc-sidebar-icon { display: none; font-size: 1.2rem; justify-content: center; align-items: center; padding: 14px 0 8px; cursor: pointer; user-select: none; }
+.doc-sidebar.collapsed .doc-sidebar-icon { display: flex; }
+.doc-sidebar-icon:hover { background: rgba(79,70,229,0.15); }
+.doc-sidebar-header {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid #2a2a3e;
+  flex-shrink: 0;
+}
+.doc-sidebar-header .sidebar-title { font-size: 13px; font-weight: 700; color: var(--cobalt-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.doc-sidebar-header .sidebar-title:hover { color: var(--cobalt-300); }
+.doc-sidebar-header .sub { font-size: 11px; color: #6b7280; margin-top: 2px; }
+.doc-sidebar-header .sub-row { display: flex; align-items: center; justify-content: space-between; }
+.doc-h3-toggle { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; font-size: 0.65rem; color: #6b7280; white-space: nowrap; }
+.doc-h3-toggle:hover { color: #9ca3af; }
+.doc-h3-toggle.on { color: var(--cobalt-400); }
+.doc-toc { flex: 1; overflow-y: auto; padding: 8px 0; }
+.doc-toc ul { list-style: none; padding: 0; margin: 0; }
+.doc-toc a {
+  display: block;
+  padding: 7px 18px 7px 0;
+  font-size: 0.8rem; color: #9ca3af;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  transition: all 0.15s;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.doc-toc a:hover { background: rgba(79,70,229,0.06); color: #e0e0e0; }
+.doc-toc a.active {
+  background: rgba(79,70,229,0.1);
+  color: var(--cobalt-400);
+  border-left-color: var(--cobalt-600);
+}
+.doc-toc .toc-h2 { padding-left: 16px; font-size: 0.75rem; }
+.doc-toc .toc-h3 { padding-left: 28px; font-size: 0.72rem; color: #6b7280; display: none; }
+.doc-toc .toc-h3.show { display: block; }
+
+.doc-main { flex: 1; min-width: 0; overflow-y: auto; }
+.doc-header {
+  padding: 0 80px;
+  margin-top: 30px;
+  position: sticky; top: 0; z-index: 10;
+  background: var(--surface-950);
+}
+/* CL059/A7: 锚点跳转补偿 —— sticky header 实测 58.5px（含 meta 行更高），不加补偿时 TOC 跳转后
+   目标标题被压在 header 下（实测 coveredPx 58.4）。两处都写：容器滚动走 scroll-padding，
+   window 滚动走 scroll-margin，避免依赖「谁在滚」。96px = header 高 + 一行 meta 余量。 */
+.doc-main { scroll-padding-top: 96px; }
+.doc-main h1, .doc-main h2, .doc-main h3, .doc-main h4, .doc-main h5, .doc-main h6 {
+  scroll-margin-top: 96px;
+}
+.doc-header h1 { font-size: 1.3rem; font-weight: 700; color: #f0f0f0; margin: 0; }
+.doc-header .meta { font-size: 0.75rem; color: #6b7280; line-height: 1.6; margin-top: 6px; }
+.doc-header .meta code { font-size: 0.72rem; background: rgba(255,255,255,0.04); padding: 1px 5px; }
+/* ── md 路径行: 默认隐藏, ?show-md=1 显示 (隐私) ── */
+.meta-path { display: none; }
+body.show-md .meta-path { display: inline; }
+.doc-body { padding: 0 80px; max-width: 960px; padding-bottom: 40px; font-size: 0.88rem; }
+/* ── Content width levels: ?width=narrow|medium|wide|xwide (default medium=960px) ── */
+body.width-narrow .doc-body { max-width: 720px; }
+body.width-wide .doc-body { max-width: 1280px; }
+/* xwide（CL048）: 跟随容器、上限 1600px —— 供嵌在宽容器（≈1340-1600）的知识站正文用，
+   避免 `wide` 1280 在 1600 视口留 ~60px、1920 留 ~250px 右侧空白（上游转交 20261128）。 */
+body.width-xwide .doc-body { max-width: min(100%, 1600px); }
+
+.doc-body h1 { font-size: 1.5rem; font-weight: 700; color: #f0f0f0; margin: 0.25rem 0 0.5rem; padding-bottom: 8px; border-bottom: 1px solid #2a2a3e; }
+.doc-body h1:first-child { margin-top: 0; }
+.doc-body h2 { font-size: 1.25rem; font-weight: 600; color: #e0e0e0; margin: 1rem 0 1rem 0; }
+.doc-body h3 { font-size: 1.05rem; font-weight: 600; color: #d0d0d0; margin: 0.5rem 0 0.3rem; }
+.doc-body h4 { font-size: 0.95rem; font-weight: 600; color: #c0c0c0; margin: 0.75rem 0 0.3rem; }
+.doc-body h5 { font-size: 0.88rem; font-weight: 600; color: #b0b0b0; margin: 0.6rem 0 0.25rem; }
+.doc-body h6 { font-size: 0.82rem; font-weight: 600; color: #a0a0a0; margin: 0.5rem 0 0.2rem; }
+.doc-body p { font-size: 0.88rem; line-height: 1.8; margin: 0.5rem 0; }
+.doc-body ul, .doc-body ol { margin: 0.6rem 0; padding-left: 1.5rem; }
+.doc-body li { line-height: 1.8; margin: 3px 0; }
+.doc-body table { border-collapse: collapse; margin: 0.75rem 0; width: 100%; font-size: 0.8rem; }
+.doc-body th, .doc-body td { border: 1px solid #2a2a3e; padding: 8px 12px; text-align: left; }
+.doc-body th { background: #0d0d1a; font-weight: 600; color: #9ca3af; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; }
+.doc-body tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+.doc-body tr:hover { background: rgba(79,70,229,0.06); }
+.doc-body code { font-family: var(--font-mono); font-size: 0.78rem; background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 3px; }
+.doc-body pre { position: relative; background: #0d0d1a; border: 1px solid #2a2a3e; border-radius: var(--radius-md); padding: 14px 16px; overflow-x: auto; margin: 0.75rem 0; }
+.doc-body pre code { background: none; padding: 0; font-size: 0.78rem; }
+.copy-btn { position: absolute; top: 6px; right: 6px; background: rgba(255,255,255,0.06); border: 1px solid #2a2a3e; color: #9ca3af; padding: 3px 8px; border-radius: var(--radius-sm); font-size: 0.65rem; cursor: pointer; font-family: inherit; transition: all 0.15s; opacity: 0; }
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { background: rgba(79,70,229,0.2); color: var(--cobalt-400); border-color: var(--cobalt-600); }
+.doc-body blockquote { border-left: 3px solid var(--cobalt-600); margin: 0.1rem 0; padding: 2px 16px; background: rgba(79,70,229,0.06); color: #b0b0c0; }
+.doc-body hr { border: none; border-top: 1px solid #2a2a3e; margin: 0.5rem 0; }
+.doc-body img { max-width: 100%; border-radius: var(--radius-md); margin: 1rem 0; }
+.doc-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #2a2a3e; font-size: 0.75rem; color: #6b7280; }
+
+.progress-bar { position: fixed; top: 0; left: 0; width: 0; height: 2px; background: var(--cobalt-600); z-index: 999; transition: width 0.1s linear; }
+
+.lightbox { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; cursor: zoom-out; }
+.lightbox.active { display: flex; }
+.lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 8px; box-shadow: 0 8px 40px rgba(0,0,0,0.5); cursor: default; }
+.lightbox .lb-close { position: fixed; top: 16px; right: 20px; font-size: 28px; color: #aaa; cursor: pointer; line-height: 1; }
+.lightbox .lb-close:hover { color: #fff; }
+.doc-body img { cursor: zoom-in; }
+
+.anchor-link { opacity: 0; text-decoration: none; color: var(--cobalt-500); font-size: 0.75em; margin-left: 4px; font-weight: 400; transition: opacity 0.15s; }
+h2:hover .anchor-link, h3:hover .anchor-link, h4:hover .anchor-link, h5:hover .anchor-link, h6:hover .anchor-link { opacity: 1; }
+.anchor-link:hover { color: var(--cobalt-400); }
+
+.code-with-lines { counter-reset: line; padding-left: 0; }
+.code-with-lines .line::before { counter-increment: line; content: counter(line); display: inline-block; width: 2.5em; min-width: 2.5em; text-align: right; padding-right: 1em; color: #4a5568; user-select: none; }
+
+.doc-body blockquote.callout { border-left-width: 4px; padding: 10px 16px; margin: 0.75rem 0; }
+.doc-body blockquote.callout strong { font-weight: 700; }
+.doc-body blockquote.callout.note { border-left-color: var(--cobalt-500); background: rgba(79,70,229,0.08); color: #c0c4f0; }
+.doc-body blockquote.callout.tip { border-left-color: #34d399; background: rgba(52,211,153,0.08); color: #a7f3d0; }
+.doc-body blockquote.callout.warning { border-left-color: #fbbf24; background: rgba(251,191,36,0.08); color: #fde68a; }
+.doc-body blockquote.callout.danger { border-left-color: #f87171; background: rgba(248,113,113,0.08); color: #fecaca; }
+
+/* ── Sidebar Footer ── */
+.doc-sidebar-footer { padding: 8px 12px; border-top: 1px solid #2a2a3e; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.doc-sidebar-footer .sb-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #2a2a3e; background: transparent; color: #6b7280; cursor: pointer; font-size: 0.7rem; transition: all 0.15s; font-family: inherit; }
+.doc-sidebar-footer .sb-btn:hover { background: rgba(79,70,229,0.1); color: #e0e0e0; }
+
+/* ── TOC Search ── */
+.doc-toc-search { display: none; padding: 6px 12px; border-bottom: 1px solid #2a2a3e; }
+.doc-toc-search.active { display: block; }
+.doc-toc-search input { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid #2a2a3e; border-radius: 6px; background: #0d0d1a; color: #e0e0e0; font-size: 0.72rem; outline: none; font-family: inherit; }
+.doc-toc-search input:focus { border-color: var(--cobalt-600); }
+.doc-toc-search input::placeholder { color: #555; }
+:root.light .doc-toc-search { border-color: #e5e5e5; }
+:root.light .doc-toc-search input { background: #f5f5f5; border-color: #ddd; color: #333; }
+.doc-toc a.filtered-out { display: none; }
+
+/* ── Top-Right Toolbar ── */
+.top-toolbar { position: fixed; top: 12px; right: 88px; z-index: 900; align-items: center; gap: 2px; background: rgba(17,17,27,0.88); backdrop-filter: blur(12px); border: 1px solid #2a2a3e; border-radius: 28px; padding: 3px 5px; }
+:root.light .top-toolbar { background: rgba(255,255,255,0.88); border-color: #ddd; }
+.tb-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent; color: #9ca3af; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; font-family: inherit; }
+.tb-btn:hover { background: rgba(79,70,229,0.15); color: #e0e0e0; }
+.tb-btn.active { background: var(--cobalt-600); color: #fff; }
+.tb-divider { width: 1px; height: 18px; background: #2a2a3e; margin: 0 3px; }
+
+/* ── Light Theme ── */
+:root.light { --surface-950: #f5f5f5; --surface-900: #ffffff; --surface-850: #f0f0f0; --surface-800: #e8e8e8; --cobalt-950: #eef2ff; --cobalt-600: #6366f1; }
+:root.light body { color: #333; background: #f5f5f5; }
+:root.light .doc-sidebar { background: #fff; border-color: #e5e5e5; }
+:root.light .doc-sidebar-header { border-color: #e5e5e5; }
+:root.light .doc-sidebar-footer { border-color: #e5e5e5; }
+:root.light .doc-toc a { color: #666; }
+:root.light .doc-toc a:hover { background: rgba(79,70,229,0.04); color: #333; }
+:root.light .doc-toc a.active { background: rgba(79,70,229,0.08); color: var(--cobalt-600); }
+:root.light .doc-body h2 { color: #222; }
+:root.light .doc-body h3 { color: #333; }
+:root.light .doc-body h4 { color: #444; }
+:root.light .doc-body h5 { color: #555; }
+:root.light .doc-body h6 { color: #666; }
+:root.light .doc-body p, :root.light .doc-body li { color: #444; }
+:root.light .doc-body code { background: rgba(0,0,0,0.06); color: #555; }
+:root.light .doc-body pre { background: #f0f0f0; border-color: #ddd; color: #333; }
+:root.light .doc-body blockquote { background: rgba(79,70,229,0.04); color: #555; border-color: var(--cobalt-400); }
+:root.light .doc-body table th { background: #f0f0f0; color: #555; }
+:root.light .doc-body table td { border-color: #ddd; }
+:root.light .doc-body hr { border-color: #ddd; }
+:root.light .doc-header { background: #f5f5f5; }
+:root.light .doc-header h1 { color: #222; }
+
+@media (max-width: 768px) {
+  .doc-sidebar { display: none; }
+  .doc-sidebar.open { display: flex; position: fixed; top: 0; left: 0; width: 260px; height: 100vh; z-index: 50; box-shadow: 4px 0 20px rgba(0,0,0,0.5); }
+  .doc-body { padding: 0 16px 40px; }
+  .doc-header { padding: 0 16px; }
+}
+
+@media print {
+  .doc-sidebar, .top-toolbar, .progress-bar, .github-corner, .github-corner-hit, .home-link { display: none !important; }
+  .doc-body { color: #000; }
+  .doc-body pre { background: #f5f5f5; border: 1px solid #ccc; color: #000; }
+  .doc-body code { background: #f0f0f0; color: #000; }
+  .doc-body a { color: #000; text-decoration: underline; }
+}
+/* ── GitHub Corner ── */
+.github-corner { position: fixed; top: 0; right: 0; z-index: 950; color: #9ca3af; pointer-events: none; }
+.github-corner-hit { position: fixed; top: 36px; right: 0; width: 36px; height: 36px; z-index: 951; cursor: pointer; }
+body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-hit, body:not(.show-toolbar) .home-link { display: none; }
+.github-corner:hover .octo-arm { animation: octocat-wave 560ms ease-in-out; }
+@keyframes octocat-wave { 0%,100%{transform:rotate(0)} 20%,60%{transform:rotate(-25deg)} 40%,80%{transform:rotate(10deg)} }
+  .home-link { position: fixed; top: 84px; right: 12px; z-index: 949; width: 36px; height: 36px; border-radius: 8px; background: rgba(0,0,0,0.41); display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1rem; }
+  .home-link:hover { background: rgba(0,0,0,0.6); }
+  
+
+</style>
+<script data-favicon-chain="1">(function(){var q=["/static/img/favicon.png", "https://www.jaden.tech/static/img/favicon.png", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAI0lEQVR42mPwd3v6nxLMMAwNIAToYwAu544kAwY2FkZgXgAA0G21l0mxILoAAAAASUVORK5CYII="],i=0,l=document.querySelector('link[rel="icon"]'),g=function(){if(i>=q.length)return;var p=new Image();p.onload=function(){l&&(l.href=q[i])};p.onerror=function(){i++;g()};p.src=q[i]};g()})();</script>
+</head>
+<body>
+<div class="progress-bar" id="progressBar"></div>
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <span class="lb-close" onclick="closeLightbox()">✕</span>
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<!-- Top-Right Toolbar -->
+<div class="top-toolbar" id="topToolbar">
+  <button class="tb-btn active" id="langZh" onclick="setLang('zh')" title="中文">🇨🇳</button>
+  <button class="tb-btn" id="langEn" onclick="setLang('en')" title="English">🇺🇸</button>
+  <span class="tb-divider"></span>
+  <button class="tb-btn" id="themeBtn" onclick="toggleTheme()" title="切换主题">🌙</button>
+</div>
+
+
+
+<div class="doc-wrapper">
+  <aside class="doc-sidebar" id="sidebar">
+    <div class="doc-sidebar-resize" id="sbResize"></div>
+    <div class="doc-sidebar-icon" onclick="toggleSidebar()" title="展开侧边栏">📄</div>
+    <div class="doc-sidebar-header">
+      <div class="sidebar-title" title="http-server.cli · 中文说明（README.zh）" id="sidebarTitle">📄 http-server.cli · 中文说明（README.zh）</div>
+      <div class="sub-row">
+        <div class="sub"></div>
+        <div class="doc-h3-toggle" id="h3Toggle" onclick="toggleH3()">H3</div>
+      </div>
+    </div>
+    <nav class="doc-toc" id="toc"></nav>
+    <!-- TOC Search -->
+    <div class="doc-toc-search" id="tocSearchWrap">
+      <input type="text" id="tocSearchInput" placeholder="搜索章节..." onkeydown="tocSearchKey(event)">
+    </div>
+    <div class="doc-sidebar-footer">
+      <button class="sb-btn" id="tocSearchBtn" onclick="toggleTocSearch()" title="搜索 TOC">🔍</button>
+      <span style="flex:1"></span>
+      <button class="sb-btn" id="collapseBtn" onclick="toggleSidebar()" title="折叠侧边栏">◀◀</button>
+    </div>
+  </aside>
+  <div class="doc-main" id="docMain">
+    <div class="doc-header">
+      <h1>http-server.cli · 中文说明（README.zh）</h1>
+      <div class="meta">字数: 2,176 · 阅读约 8 分钟<span class="meta-path"> · 路径: <code>readme-zh.md</code></span></div>
+    </div>
+    <div class="doc-body" id="docBody"><p>&lt;p align="center"&gt;</p>
+<p>  &lt;a href="README.zh.md"&gt;🇨🇳&lt;/a&gt; · &lt;a href="README.md"&gt;🇬🇧&lt;/a&gt;</p>
+<p>&lt;/p&gt;</p>
+<p>&lt;h1 align="center"&gt;</p>
+<p>  &lt;svg viewBox="0 0 16 16" width="28" height="28" style="vertical-align:middle;margin-right:6px;"&gt;&lt;circle cx="8" cy="8" r="7.5" fill="#e0e0e0"/&gt;&lt;text x="8" y="11.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="9" fill="#333"&gt;hs&lt;/text&gt;&lt;/svg&gt;</p>
+<p>  http-server</p>
+<p>&lt;/h1&gt;</p>
+<p>&lt;p align="center"&gt;</p>
+<p>  &lt;a href="https://github.com/imjaden/http-server.cli"&gt;&lt;img src="https://github.com/favicon.ico" width="16" height="16" alt="GitHub"&gt; GitHub&lt;/a&gt;</p>
+<p>  &lt;span&gt; · &lt;/span&gt;</p>
+<p>  &lt;a href="https://pypi.org/project/http-server-cli"&gt;&lt;img src="https://pypi.org/static/images/favicon.35549fe8.ico" width="16" height="16" alt="PyPI"&gt; PyPI&lt;/a&gt;</p>
+<p>&lt;/p&gt;</p>
+<blockquote>忘记端口，只管预览 — Forget ports. Just preview.</blockquote>
+<p>&gt;</p>
+<blockquote>基于 <code>python3 -m http.server</code>，零外部依赖。项目目录下 <code>hs -o</code> 一键预览。</blockquote>
+<p>&gt;</p>
+<blockquote>hs 是独立工具，与 npm 的 http-server 包无关。</blockquote>
+<ul>
+<li>[x] <strong>零外部依赖</strong> — 仅需 Python 3.9+，macOS/Linux/Windows（<code>pip install http-server-cli</code>）</li>
+</ul>
+<p>  - Linux 目前由 CI 覆盖（Ubuntu + Python 3.12），未做真机验收；macOS 为本机验收环境。</p>
+<ul>
+<li>[x] <strong>自动端口 + 智能首页</strong> — 默认 8080，冲突自动递增；无 index.html 时自动打开最近修改的 html；支持 <code>-i</code> 指定（<code>hs -o</code>）</li>
+<li>[x] <strong>项目管理</strong> — 追踪路径↔端口映射、监控 CPU/内存、JSON 输出（<code>hs list</code>）</li>
+<li>[x] <strong>多种启动模式</strong> — daemon 后台或 foreground 前台（<code>-d</code>/<code>-f</code>）</li>
+<li>[x] <strong>Web 仪表盘</strong> — <code>hs dashboard -o</code> 图形化管理（中英文切换 / 60s 倒计时 / Kill All / 异常捕捉）</li>
+<li>[x] <strong>AI Agent 集成</strong> — <code>hs mcp</code> MCP Server（SSE/stdio，11 工具 + 3 Resources），<code>hs prompt</code> 使用说明、<code>hs mcp --config</code> 一行接入</li>
+</ul>
+<h2 id="为什么用-hs">为什么用 `hs`</h2>
+<p>同时开发多个前端项目时，总在记 "A 用了几号端口" 和 "8080 被谁占了" 之间切换。</p>
+<p><code>hs</code> 把<strong>启动 → 追踪 → 列出 → 关闭</strong>闭环了。</p>
+<ul>
+<li>启动服务：<code>hs -o</code> — 自动找空闲端口、打开浏览器（替代 <code>python3 -m http.server 8080</code> + 手动开）</li>
+<li>查看服务：<code>hs list</code>（替代 <code>lsof -i :8080</code> + <code>ps</code>）</li>
+<li>切换项目：<code>hs ../project-b</code>（无需先关旧的）</li>
+<li>关掉服务：<code>hs kill 8080</code>（替代 <code>lsof</code> 查 PID → <code>kill</code>）</li>
+</ul>
+<h2 id="ai-互通">AI 互通</h2>
+<p><code>hs</code> 与 AI agent 有三条互通通道：<strong>文档、数据、一行接入</strong>。</p>
+<h3 id="1-文档-hs-prompt">1. 文档 — `hs prompt`</h3>
+<pre><code class="language-bash">hs prompt                # 列出全部 skills（name + description）
+hs prompt hs-cli         # 输出单篇完整使用说明
+hs prompt hs-mcp --brief # 摘要
+hs prompt --json         # 机器可读信封</code></pre>
+<p>内置 6 篇 skills：<code>hs-cli</code> / <code>hs-bookmark</code> / <code>hs-mcp</code> / <code>hs-dashboard</code> / <code>ai-interchange</code> / <code>hs-web</code>。</p>
+<h3 id="2-数据与操作-mcp-server">2. 数据与操作 — MCP Server</h3>
+<pre><code class="language-bash">hs mcp                    # 后台 SSE → http://127.0.0.1:8181/sse
+hs mcp --transport stdio  # 前台 stdio 模式（供 Claude Code / Cursor / Hermes）
+hs mcp stop|status|restart</code></pre>
+<p>11 个工具（6 管理：<code>hs_list</code> / <code>status</code> / <code>start</code> / <code>kill</code> / <code>kill_all</code> / <code>config</code>；5 数据：<code>hs_bookmark_list</code> / <code>add</code> / <code>remove</code>、<code>hs_history</code>、<code>hs_search</code>）+ 3 个只读 Resources（<code>hs://registry</code> / <code>hs://bookmarks</code> / <code>hs://config</code>）。零外部依赖 — 纯标准库。</p>
+<h3 id="3-一行接入-hs-mcp-config">3. 一行接入 — `hs mcp --config`</h3>
+<pre><code class="language-bash">hs mcp --config</code></pre>
+<p>输出可直接粘贴到 Claude Code / Cursor / Hermes 的 <code>mcpServers</code> 配置片段：</p>
+<pre><code class="language-yaml">mcpServers:
+  hs:
+    command: hs
+    args: ["mcp", "--transport", "stdio"]
+    transport: stdio</code></pre>
+<p>粘贴到 AI 工具的 MCP 配置并重启，agent 即可列出服务、读取书签/历史、搜索运行实例并执行管理操作。</p>
+<blockquote>AI agent 建议先 <code>hs prompt hs-cli</code> — 零依赖拿完整用法，不用猜参数。</blockquote>
+<h2 id="安装">安装</h2>
+<pre><code class="language-bash">pip install http-server-cli
+# 或：pip install --upgrade http-server-cli</code></pre>
+<p>验证：</p>
+<pre><code class="language-">hs version     # → http-server v1.4.x
+hs -o        # 当前目录启动 + 打开浏览器</code></pre>
+<h2 id="用法">用法</h2>
+<h3 id="日常三件事">日常三件事</h3>
+<pre><code class="language-bash"># 1. 到项目下无脑预览
+cd ~/project-alpha
+hs -o                     # 自动找端口 + 打开浏览器
+
+# 2. 看看都起了哪些
+hs list
+# ✅  http://localhost:8080   →  ~/project-alpha
+# ✅  http://localhost:8081   →  ~/project-beta  (daemon)
+
+# 3. 关掉不需要的
+hs kill 8080                # 按端口
+hs kill ~/project-alpha     # 按路径
+hs kill-all                 # 一键全关</code></pre>
+<h3 id="启动">启动</h3>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>hs . [-o] [-d] [-f]</code></td>
+<td>当前目录，自动找空闲端口</td>
+</tr>
+<tr>
+<td><code>hs /path [-o] [-d] [-f]</code></td>
+<td>指定目录</td>
+</tr>
+<tr>
+<td><code>hs . -i app.html [-o]</code></td>
+<td>指定首页文件</td>
+</tr>
+<tr>
+<td><code>hs . -i './snapshots/*.html' [-o]</code></td>
+<td>通配符 → 取最近修改的文件</td>
+</tr>
+<tr>
+<td><code>hs /path/to/file.html [-o]</code></td>
+<td>HTML 文件 → 自动提取目录 + 设 index</td>
+</tr>
+<tr>
+<td><code>hs /path/snapshots/*.html [-o]</code></td>
+<td>路径通配符 → 取最近文件</td>
+</tr>
+<tr>
+<td><code>hs start [path] [-o] [-d] [-f] [-i ＜file＞] [-p ＜port＞] [--tail-grace ＜sec＞]</code></td>
+<td><code>hs .</code> 的完整形式</td>
+</tr>
+<tr>
+<td><code>hs . -p 8099 [-o]</code></td>
+<td>指定端口（1024-65535；被占用即失败退出 1，不自动漂移）。刚释放的端口（TIME_WAIT 残留）可直接复用</td>
+</tr>
+<tr>
+<td><code>hs . -d --tail-grace 5</code></td>
+<td><code>-d</code> 日志跟随自愈：不拉 <code>tail</code> 子进程；服务退出 / 父会话或目标目录消失 / 日志文件被删后，外壳在 <code>--tail-grace</code> 秒内退出（默认 30，0=立即）；SIGTERM 亦优雅退出。预检之后才发生的端口冲突仍 rc=1 且不登记、不留外壳</td>
+</tr>
+<tr>
+<td><code>hs start ＜dir＞ --inject-svc-state</code></td>
+<td>同时在每个 HTML 响应注入运行时 <code>BOARD_SVC_STATE</code> JSON 块（服务状态通道，§2-17a；默认关）</td>
+</tr>
+</tbody></table>
+<h3 id="查看">查看</h3>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>hs list</code></td>
+<td>列出运行中的服务（仅存活实例）</td>
+</tr>
+<tr>
+<td><code>hs list --port</code></td>
+<td>仅端口号（布尔开关；指定启动端口用 <code>hs start -p ＜N＞</code>）</td>
+</tr>
+<tr>
+<td><code>hs list --path</code></td>
+<td>仅路径</td>
+</tr>
+<tr>
+<td><code>hs list --short</code></td>
+<td><code>端口:路径</code> 格式</td>
+</tr>
+<tr>
+<td><code>hs list --json</code></td>
+<td>JSON 输出</td>
+</tr>
+<tr>
+<td><code>hs search ＜keyword＞ [--json]</code></td>
+<td>按端口或路径搜索</td>
+</tr>
+<tr>
+<td>`hs status ＜port</td>
+<td>path＞ [--json]`</td>
+<td>单个服务状态（CPU/内存/日志）</td>
+</tr>
+</tbody></table>
+<h3 id="关闭">关闭</h3>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>hs kill 8080</code></td>
+<td>按端口</td>
+</tr>
+<tr>
+<td><code>hs kill ~/project</code></td>
+<td>按路径</td>
+</tr>
+<tr>
+<td><code>hs kill /path/to/file.html</code></td>
+<td>HTML 文件 → 自动解析到父目录</td>
+</tr>
+<tr>
+<td><code>hs kill /path/*.html</code></td>
+<td>通配符 → 取最近文件</td>
+</tr>
+<tr>
+<td><code>hs kill-all</code></td>
+<td>关闭所有用户服务</td>
+</tr>
+<tr>
+<td><code>hs kill-all --json</code></td>
+<td>JSON 输出</td>
+</tr>
+</tbody></table>
+<h3 id="书签">书签</h3>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>hs bookmark add ＜name＞ [path] [-i index] [--force]</code></td>
+<td>注册书签（path 默认当前目录）</td>
+</tr>
+<tr>
+<td><code>hs bookmark update ＜name＞ [path] [-i index]</code></td>
+<td>更新书签路径或首页</td>
+</tr>
+<tr>
+<td><code>hs bookmark list</code></td>
+<td>列出所有书签</td>
+</tr>
+<tr>
+<td><code>hs bookmark show ＜name＞</code></td>
+<td>查看书签详情</td>
+</tr>
+<tr>
+<td><code>hs bookmark remove ＜name＞</code></td>
+<td>删除书签</td>
+</tr>
+<tr>
+<td><code>hs ＜name＞ [-o]</code></td>
+<td>从书签启动服务</td>
+</tr>
+<tr>
+<td><code>hs kill ＜name＞</code></td>
+<td>按书签名关闭服务</td>
+</tr>
+</tbody></table>
+<h3 id="web-服务注册">Web 服务注册</h3>
+<p>注册任意 web 服务启动命令（跨项目）到名称，快速启动/访问:</p>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td>`hs web add ＜name＞ --cmd '＜cmd＞' [--url ＜url＞] [--open cmd\</td>
+<td>url\</td>
+<td>both\</td>
+<td>none] [--domain]`</td>
+<td>注册服务（open 默认 url）</td>
+</tr>
+<tr>
+<td>`hs web update ＜name＞ [--cmd] [--url] [--open] [--domain\</td>
+<td>--no-domain]`</td>
+<td>更新服务（<code>--url ''</code> / <code>--no-domain</code> 清除）</td>
+</tr>
+<tr>
+<td><code>hs web list [--json]</code></td>
+<td>列出所有注册</td>
+</tr>
+<tr>
+<td><code>hs web show ＜name＞</code> / <code>hs web remove ＜name＞</code></td>
+<td>详情 / 删除</td>
+</tr>
+<tr>
+<td><code>hs web ＜name＞ [--no-probe]</code></td>
+<td>执行：url 可达→直接打开（幂等）；否则执行启动命令</td>
+</tr>
+<tr>
+<td><code>web ＜name＞</code></td>
+<td>全局薄壳（<code>~/.local/bin/web</code>）转发到 hs web</td>
+</tr>
+</tbody></table>
+<pre><code class="language-bash">hs web add daily.checker --cmd 'dk server start --daemon --open' --url http://127.0.0.1:5001
+hs web daily.checker     # 5001 存活→直接打开；否则启动
+hs web jaden.tech        # 动态端口：无 url → 直接透传
+hs web jaden.tech --no-probe   # 跳过探测，强制重启
+# 注册名可任取（不必等于命令名）
+hs web add panel --cmd 'dk server start --daemon --open' --domain   # 注入 config.domain → ... --domain "jaden.local"
+# --domain 无值 flag（写 `--domain ＜值＞` → 未识别参数）；域名由 hs set domain 决定
+# --domain 仅当 cmd 自身支持 --domain（dk/daily-checker）；hs 型 cmd domain 由 config.json 统一决定
+# hs 型 cmd + --domain → fail-closed (exit 2)，--force-domain 逃生</code></pre>
+<blockquote><code>services.json</code> 独立于 bookmarks.json：bookmark 把名称映射到静态目录；<code>hs web</code> 把名称映射到任意命令。</blockquote>
+<blockquote>退出码（CL005）：<code>hs web</code> 用法错误（缺 <code>--cmd</code> / 名冲突 / 名已存在 / 非法 url·open / 无更新参数）→ <code>2</code>；运行期失败（名不存在 / services 损坏 / 执行命令退出码非 0）→ <code>1</code>；成功与「已运行」幂等 → <code>0</code>。</blockquote>
+<blockquote>退出码（CL005 收口）：<code>hs set</code> / <code>hs search</code> 用法错误 → <code>2</code>；<code>hs dashboard</code> / <code>hs mcp</code> 的 <code>stop</code>・<code>restart</code> 未运行 → <code>1</code>（<code>status</code> 仍为 <code>0</code>）；<code>--json</code> 一律先输出可解析失败信封。</blockquote>
+<blockquote>启动锁（CL005）：同一目录的并发启动由目录级锁串行化（<code>~/.http-server.cli/locks/</code>）。第二次调用幂等返回运行中的 URL（退出码 0）；另一实例启动中则 fail-closed 并提示持锁 PID。锁常量可用 <code>HS_LOCK_TTL</code> / <code>HS_LOCK_WAIT</code> / <code>HS_LOCK_POLL</code> / <code>HS_LOCK_WRITE_GRACE</code> 覆盖（非法值退回默认）。错误/警告文案输出到 <strong>stderr</strong>（stdout 只承载主产物：URL / 清单 / JSON 信封）。</blockquote>
+<blockquote>推广：<code>hs prompt hs-web</code> — 跨项目 web 服务注册指南（daily-checker / llm-radar / html-gen / jaden.tech 等模块接入）。</blockquote>
+<h3 id="dashboard">Dashboard</h3>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>hs dashboard [-p PORT] [-o] [--json]</code></td>
+<td>Web 仪表盘（默认 8180）</td>
+</tr>
+<tr>
+<td>`hs dashboard stop\</td>
+<td>status\</td>
+<td>restart\</td>
+<td>help`</td>
+<td>子命令</td>
+</tr>
+</tbody></table>
+<blockquote>托管服务（dashboard、MCP SSE）登记在 <code>registry-managed.json</code>；<code>hs kill-all</code> 不会关闭它们。</blockquote>
+<h3 id="mcp-ai-agent-集成">MCP（AI Agent 集成）</h3>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td>`hs mcp [--transport stdio</td>
+<td>sse] [--port PORT]`</td>
+<td>MCP Server</td>
+</tr>
+<tr>
+<td>`hs mcp stop</td>
+<td>status</td>
+<td>restart</td>
+<td>help`</td>
+<td>子命令</td>
+</tr>
+<tr>
+<td><code>hs mcp --config</code></td>
+<td>输出 <code>mcpServers</code> 配置片段（见 AI 互通）</td>
+</tr>
+<tr>
+<td><code>hs prompt [＜skill＞]</code></td>
+<td>输出 skills/ 使用说明（列表 / 详情 / --brief / --json）</td>
+</tr>
+</tbody></table>
+<h3 id="历史与配置">历史与配置</h3>
+<table><thead><tr>
+<th>命令</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>hs history [--json]</code></td>
+<td>查看历史记录（排除临时目录）</td>
+</tr>
+<tr>
+<td><code>hs config [--json]</code></td>
+<td>显示配置</td>
+</tr>
+<tr>
+<td>`hs set port</td>
+<td>domain ＜value＞`</td>
+<td>修改配置</td>
+</tr>
+<tr>
+<td><code>hs version [--json]</code></td>
+<td>版本号</td>
+</tr>
+<tr>
+<td><code>hs help</code></td>
+<td>帮助</td>
+</tr>
+</tbody></table>
+<h3 id="小贴士">小贴士</h3>
+<ul>
+<li><strong><code>hs</code></strong> 不带参数 = <code>hs start .</code>（当前目录启动）</li>
+<li><strong><code>hs . -i app.html</code></strong>：以 <code>app.html</code> 为首页</li>
+</ul>
+<h2 id="数据目录">数据目录</h2>
+<pre><code class="language-">~/.http-server.cli/
+├── config.json            # 默认端口/域名配置
+├── registry.json          # port → {path, pid, domain, started_at, index_page}
+├── registry-managed.json  # 基础设施服务（dashboard、MCP SSE）
+└── logs/{port}.log        # http.server 日志</code></pre>
+<h2 id="本地开发">本地开发</h2>
+<pre><code class="language-bash">git clone git@github.com:imjaden/http-server.cli.git
+cd http-server.cli
+pip install -e .
+python3 -m pytest tests/</code></pre>
+<h2 id="这是在造轮子么">这是在造轮子么</h2>
+<table><thead><tr>
+<th>工具</th>
+<th>启动服务</th>
+<th>自动分配端口</th>
+<th>追踪项目↔端口</th>
+<th>列出所有</th>
+<th>按名杀死</th>
+<th>打开浏览器</th>
+</tr></thead><tbody>
+<tr>
+<td><code>python3 -m http.server</code></td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><code>http-server</code> (npm)</td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>serve</code> (npm)</td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>live-server</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>portless</code> (npm)</td>
+<td>✅</td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>kill-port-cli</code> (npm)</td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>✅</td>
+<td>✅</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><code>lsof</code> / <code>netstat</code></td>
+<td>❌</td>
+<td>❌</td>
+<td>❌</td>
+<td>手动</td>
+<td>手动</td>
+<td>❌</td>
+</tr>
+<tr>
+<td><strong><code>http-server</code></strong></td>
+<td><strong>✅</strong></td>
+<td><strong>✅</strong></td>
+<td><strong>✅</strong></td>
+<td><strong>✅</strong></td>
+<td><strong>✅</strong></td>
+<td><strong>✅</strong></td>
+</tr>
+</tbody></table>
+<h2>🔗 参考链接</h2>
+<ol>
+<li><a href="https://github.com/imjaden/http-server.cli" target="_blank" rel="noopener">https://github.com/imjaden/http-server.cli</a></li>
+<li><a href="https://pypi.org/project/http-server-cli" target="_blank" rel="noopener">https://pypi.org/project/http-server-cli</a></li>
+</ol>
+</div>
+  </div>
+</div>
+<script>
+(function() {
+  // ── Bare mode: URL 入参驱动侧边栏/工具栏显示 ──
+  var params = new URLSearchParams(location.search);
+  // 默认展示；?sidebar=0 / ?toolbar=0 显式隐藏（知识库嵌入由 layout-knowledge 追加该参数）
+  if (params.get('sidebar') !== '0') document.body.classList.add('show-sidebar');
+  if (params.get('toolbar') !== '0') document.body.classList.add('show-toolbar');
+
+  // ── Content width: ?width=narrow|medium|wide|xwide (不持久化, 默认 medium) ──
+  var w = params.get('width');
+  if (w === 'narrow') document.body.classList.add('width-narrow');
+  else if (w === 'wide') document.body.classList.add('width-wide');
+  else if (w === 'xwide') document.body.classList.add('width-xwide');   // CL048: 跟随容器, 上限 1600
+  // medium 或未指定: 不加 class, 用默认 960px
+
+  // ── md 路径: ?show-md=1 显示 (默认隐藏, 隐私) ──
+  if (params.get('show-md') === '1') document.body.classList.add('show-md');
+
+  const body = document.getElementById('docBody');
+  const toc  = document.getElementById('toc');
+  const headings = body.querySelectorAll('h2, h3');
+  const tocItems = [];
+
+  /* ═══════ i18n & Theme ═══════ */
+  var _lang = localStorage.getItem('html-gen:doc_lang');
+  _lang = (_lang === 'zh' || _lang === 'en') ? _lang : 'zh';
+  var L = { zh: { pages: '共 {n} 节' }, en: { pages: '{n} sections' } };
+  function t(key, params) { var s = L[_lang][key]; Object.keys(params).forEach(function(k) { s = s.replace('{'+k+'}', params[k]); }); return s; }
+  document.getElementById('langZh').classList.toggle('active', _lang === 'zh');
+  document.getElementById('langEn').classList.toggle('active', _lang === 'en');
+
+  window.setLang = function(lang) {
+    if (lang !== 'zh' && lang !== 'en') return;
+    _lang = lang;
+    try { localStorage.setItem('html-gen:doc_lang', lang); } catch(e) {}
+    document.getElementById('langZh').classList.toggle('active', lang === 'zh');
+    document.getElementById('langEn').classList.toggle('active', lang === 'en');
+    updateSub();
+  };
+
+  var _theme = localStorage.getItem('html-gen:doc_theme');
+  if (_theme === 'light') document.documentElement.classList.add('light');
+  document.getElementById('themeBtn').textContent = (_theme === 'light') ? '☀️' : '🌙';
+
+  window.toggleTheme = function() {
+    var r = document.documentElement;
+    var isLight = !r.classList.contains('light');
+    r.classList.toggle('light', isLight);
+    try { localStorage.setItem('html-gen:doc_theme', isLight ? 'light' : 'dark'); } catch(e) {}
+    document.getElementById('themeBtn').textContent = isLight ? '☀️' : '🌙';
+  };
+
+  // Title click → copy path (via meta text)
+  document.getElementById('sidebarTitle').addEventListener('click', function() {
+    var metaEl = document.querySelector('.doc-header .meta');
+    var m = metaEl ? metaEl.textContent.match(/路径:\s*(.+)/) : null;
+    var target = m ? m[1].trim() : decodeURI(window.location.href);
+    if (/^(https?:|\/|~\/|[\w.\- ]+$)/.test(target)) {
+      copyText(target, '已复制: ' + target);
+    }
+  });
+
+  function showToast(msg) {
+    var el = document.getElementById('docToast'); if (!el) { el = document.createElement('div'); el.id = 'docToast'; el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:8px 20px;background:var(--cobalt-950);color:#e0e0e0;border-radius:8px;font-size:0.78rem;z-index:9999;border:1px solid var(--cobalt-700);opacity:0;transition:opacity 0.2s;white-space:nowrap;pointer-events:none'; document.body.appendChild(el); }
+    el.textContent = msg; el.style.opacity = '1';
+    clearTimeout(el._hide); el._hide = setTimeout(function() { el.style.opacity = '0'; }, 2500);
+  }
+
+  /* ═══════ html-gen:clipboard-copy v1 BEGIN —— canonical, 四模板逐字节一致, 守卫测试锁定 ═══════ */
+  function copyText(text, okMsg, failMsg, onOk) {
+    var _toast = (typeof showToast === 'function') ? showToast
+      : (typeof showKwToast === 'function') ? showKwToast
+      : function (m) { try { console.log('[html-gen] ' + m); } catch (e) {} };
+    var done = function () { if (onOk) onOk(); if (okMsg) _toast(okMsg); };
+    var fail = function () { _toast(failMsg || '复制失败，请手动选中文本复制'); };
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) { done(); } else { fail(); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else {
+      fallback();                       /* 非安全上下文 ⇒ 直接回退, 不得依赖 catch */
+    }
+  }
+  /* ═══════ html-gen:clipboard-copy v1 END ═══════ */
+
+  // Section count
+  var _h2Count = body.querySelectorAll('h2').length;
+  function updateSub() {
+    var subEl = document.querySelector('.doc-sidebar-header .sub');
+    if (!subEl) return;
+    var base = (subEl.textContent || '').replace(/\s*共\s*\d+\s*节.*|\s*\d+\s*sections.*/, '').trim();
+    var text = t('pages', {n: _h2Count});
+    subEl.textContent = (base ? base + ' · ' : '') + text;
+  }
+  updateSub();
+
+  /* ═══════ H3 Toggle ═══════ */
+  var _h3Visible = false;
+  window.toggleH3 = function() {
+    _h3Visible = !_h3Visible;
+    var btn = document.getElementById('h3Toggle');
+    if (btn) { btn.classList.toggle('on', _h3Visible); btn.textContent = _h3Visible ? 'H3 ✓' : 'H3'; }
+    try { localStorage.setItem('html-gen:doc:h3-visible', _h3Visible); } catch(e) {}
+    var h3s = document.querySelectorAll('.toc-h3');
+    for (var i = 0; i < h3s.length; i++) h3s[i].classList.toggle('show', _h3Visible);
+  };
+  try { if (localStorage.getItem('html-gen:doc:h3-visible') === 'true') { _h3Visible = true; document.getElementById('h3Toggle').classList.add('on'); document.getElementById('h3Toggle').textContent = 'H3 ✓'; } } catch(e) {}
+
+  /* ═══════ Sidebar Collapse ═══════ */
+  var _sidebarCollapsed = false;
+  window.toggleSidebar = function() {
+    _sidebarCollapsed = !_sidebarCollapsed;
+    var sb = document.getElementById('sidebar'); var btn = document.getElementById('collapseBtn');
+    if (sb) sb.classList.toggle('collapsed', _sidebarCollapsed);
+    if (btn) btn.textContent = _sidebarCollapsed ? '▶▶' : '◀◀';
+    try { localStorage.setItem('html-gen:doc:sidebar-collapsed', _sidebarCollapsed); } catch(e) {}
+    setTimeout(function() { updateProgress(); }, 300);
+  };
+  window.collapseSidebar = function() { if (!_sidebarCollapsed) toggleSidebar(); };
+  window.expandSidebar = function() { if (_sidebarCollapsed) toggleSidebar(); };
+  try { if (localStorage.getItem('html-gen:doc:sidebar-collapsed') === 'true') toggleSidebar(); } catch(e) {}
+
+  document.addEventListener('keydown', function(e) {
+    if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+    if (!e.metaKey && !e.ctrlKey) {
+      if (e.key === '[') { e.preventDefault(); collapseSidebar(); }
+      else if (e.key === ']') { e.preventDefault(); expandSidebar(); }
+    }
+  });
+
+  /* ═══════ TOC Search ═══════ */
+  var _tocSearchActive = false, _tocSearchTimer;
+  window.toggleTocSearch = function() {
+    _tocSearchActive = !_tocSearchActive;
+    var wrap = document.getElementById('tocSearchWrap');
+    var input = document.getElementById('tocSearchInput');
+    var btn = document.getElementById('tocSearchBtn');
+    if (wrap) wrap.classList.toggle('active', _tocSearchActive);
+    if (btn) btn.style.color = _tocSearchActive ? 'var(--cobalt-400)' : '';
+    if (_tocSearchActive) {
+      setTimeout(function() { input.focus(); input.select(); }, 50);
+    } else {
+      input.value = '';
+      doTocFilter('');
+    }
+  };
+
+  function doTocFilter(q) {
+    tocItems.forEach(function(a) {
+      a.classList.toggle('filtered-out', q.length >= 2 && a.textContent.toLowerCase().indexOf(q) === -1);
+    });
+  }
+
+  document.getElementById('tocSearchInput').addEventListener('input', function() {
+    var q = this.value.toLowerCase().trim();
+    clearTimeout(_tocSearchTimer);
+    _tocSearchTimer = setTimeout(function() { doTocFilter(q); }, 150);
+  });
+
+  window.tocSearchKey = function(e) {
+    if (e.key === 'Escape') {
+      _tocSearchActive = true; toggleTocSearch(); // force close
+    } else if (e.key === 'Enter') {
+      var q = document.getElementById('tocSearchInput').value.toLowerCase().trim();
+      if (q.length >= 2) {
+        var match = tocItems.find(function(a){ return !a.classList.contains('filtered-out'); });
+        if (match) match.click();
+        toggleTocSearch();
+      }
+    }
+  };
+
+  // Click away to close
+  document.addEventListener('click', function(e) {
+    if (_tocSearchActive && !e.target.closest('.doc-toc-search') && e.target !== document.getElementById('tocSearchBtn')) {
+      _tocSearchActive = true; toggleTocSearch();
+    }
+  });
+
+  /* ═══════ TOC ═══════ */
+  headings.forEach(function(h, i) {
+    if (!h.id) h.id = 'section-' + i;
+    var anchor = document.createElement('a'); anchor.className = 'anchor-link'; anchor.textContent = '\u00b6'; anchor.href = '#' + h.id;
+    anchor.addEventListener('click', function(e) { e.preventDefault(); var url = window.location.href.split('#')[0] + '#' + h.id; copyText(url, null, '复制失败，请手动复制链接', function() { anchor.textContent = '\u2713'; setTimeout(function() { anchor.textContent = '\u00b6'; }, 1500); }); });
+    h.appendChild(anchor);
+    var level = h.tagName.toLowerCase().replace('h', '');
+    var link = document.createElement('a'); link.href = '#' + h.id; link.textContent = h.textContent; link.className = 'toc-h' + level; link.dataset.target = h.id;
+    link.addEventListener('click', function(e) { e.preventDefault(); var t = document.getElementById(this.dataset.target); if (t) t.scrollIntoView({ behavior: 'smooth' }); });
+    toc.appendChild(link); tocItems.push(link);
+  });
+
+  // h4-h6 anchors (not in TOC)
+  document.querySelectorAll('.doc-body h4, .doc-body h5, .doc-body h6').forEach(function(h, i) {
+    if (!h.id) h.id = 'section-' + i;
+    var anchor = document.createElement('a');
+    anchor.className = 'anchor-link';
+    anchor.href = '#' + h.id;
+    anchor.textContent = '\u00b6';
+    h.appendChild(anchor);
+  });
+
+  function onScroll() {
+    var current = ''; headings.forEach(function(h) { if (h.getBoundingClientRect().top <= 100) current = h.id; });
+    tocItems.forEach(function(a) { a.classList.toggle('active', a.dataset.target === current); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  body.querySelectorAll('pre').forEach(function(pre) {
+    var btn = document.createElement('button'); btn.className = 'copy-btn'; btn.textContent = '复制';
+    btn.addEventListener('click', function() {
+      var code = pre.querySelector('code'); var text = code ? code.textContent : pre.textContent;
+      copyText(text, null, null, function() { btn.textContent = '已复制'; setTimeout(function() { btn.textContent = '复制'; }, 2000); });
+    });
+    pre.appendChild(btn);
+  });
+
+  body.querySelectorAll('pre code').forEach(function(code) {
+    var text = code.textContent; var lines = text.split('\n'); if (lines.length > 0 && lines[lines.length-1] === '') lines.pop(); if (lines.length < 2) return;
+    code.textContent = ''; lines.forEach(function(line, idx) { var span = document.createElement('span'); span.className = 'line'; span.textContent = line; code.appendChild(span); if (idx < lines.length-1) code.appendChild(document.createTextNode('\n')); });
+    code.classList.add('code-with-lines');
+  });
+
+  var main = document.getElementById('docMain'); var bar = document.getElementById('progressBar');
+  function updateProgress() { var p = main.scrollTop / (main.scrollHeight - main.clientHeight); bar.style.width = (p * 100) + '%'; }
+  main.addEventListener('scroll', updateProgress, { passive: true }); updateProgress();
+
+  var lb = document.getElementById('lightbox'); var lbImg = document.getElementById('lightboxImg');
+  body.querySelectorAll('img').forEach(function(img) { img.addEventListener('click', function(e) { e.stopPropagation(); lbImg.src = this.src; lb.classList.add('active'); }); });
+  window.closeLightbox = function(e) { if (!e || e.target === lb || e.target === document.querySelector('.lb-close')) lb.classList.remove('active'); };
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && lb.classList.contains('active')) lb.classList.remove('active'); });
+
+  /* ── Sidebar Resize ── */
+  (function() {
+    var sb = document.getElementById('sidebar');
+    var handle = document.getElementById('sbResize');
+    var dragging = false;
+    handle.addEventListener('mousedown', function(e) {
+      e.preventDefault();
+      dragging = true;
+      handle.classList.add('active');
+    });
+    document.addEventListener('mousemove', function(e) {
+      if (!dragging) return;
+      var w = e.clientX;
+      w = Math.max(200, Math.min(400, w));
+      sb.style.width = w + 'px';
+      sb.style.minWidth = w + 'px';
+    });
+    document.addEventListener('mouseup', function() {
+      if (dragging) {
+        dragging = false;
+        handle.classList.remove('active');
+        try { localStorage.setItem('html-gen:doc:sidebar-width', sb.style.width); } catch(e) {}
+      }
+    });
+    try { var sw = localStorage.getItem('html-gen:doc:sidebar-width'); if (sw) { sb.style.width = sw; sb.style.minWidth = sw; } } catch(e) {}
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+{
+  "version": "1.0",
+  "updated": "2026-12-14",
+  "note": "单源映射：source → group/section/order。新增/归档文档只改本文件，不手改生成物。group 取值必须是下方 groups[].key。title = 目录短名（显示宽 ≤24 列、汉字 ≤8），页面显示用；page_title 可给正文页全长标题。",
+  "groups": [
+    {
+      "key": "overview",
+      "label": "总览",
+      "icon": "📌"
+    },
+    {
+      "key": "design",
+      "label": "核心设计",
+      "icon": "📐"
+    }
+  ],
+  "items": [
+    {
+      "source": "README.md",
+      "group": "overview",
+      "section": "总览",
+      "section_icon": "📌",
+      "order": 10,
+      "title": "项目说明",
+      "page_title": "http-server.cli · 项目说明（README）"
+    },
+    {
+      "source": "README.zh.md",
+      "group": "overview",
+      "section": "总览",
+      "section_icon": "📌",
+      "order": 20,
+      "title": "中文说明",
+      "page_title": "http-server.cli · 中文说明（README.zh）"
+    },
+    {
+      "source": "features.md",
+      "group": "overview",
+      "section": "总览",
+      "section_icon": "📌",
+      "order": 30,
+      "title": "功能清单"
+    },
+    {
+      "source": "AGENTS.md",
+      "group": "overview",
+      "section": "协作约定",
+      "section_icon": "🤝",
+      "order": 40,
+      "title": "协作边界",
+      "page_title": "AGENTS.md · 协作边界与仓库约定"
+    },
+    {
+      "source": "documents/hs-cli-design-v1.0-20260624.md",
+      "group": "design",
+      "section": "架构",
+      "section_icon": "🏗",
+      "order": 50,
+      "title": "架构总纲",
+      "page_title": "hs CLI 设计 v1.0 · 架构总纲"
+    },
+    {
+      "source": "documents/http-server-cl019-daemon-shell-selfheal-design-v1.0-20261212.md",
+      "group": "design",
+      "section": "架构",
+      "section_icon": "🏗",
+      "order": 60,
+      "title": "外壳自愈设计"
+    }
+  ]
+}

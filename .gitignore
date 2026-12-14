@@ -51,3 +51,6 @@ agent-todo.md
 # Environment
 .env
 .env.local
+
+# 知识库生成物（真源 = web/knowledge/taxonomy.json；对齐 hermes-manager 设计 D3）
+web/knowledge/data/
