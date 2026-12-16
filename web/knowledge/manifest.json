@@ -4,41 +4,41 @@
     "kind": "doc",
     "md_sha256": "d7345577d82d14dc6bde349ef1c167d84494a096c25c82e19aae6b1437f970ba",
     "page": "pages/hs-cli-design.html",
-    "page_sha256": "13fe0e0c3ad79a2c8f25022cc1885ae1a81614fb4f594da28cb4ee6f623bc1f7"
+    "page_sha256": "f76949ae9f795954b00dfba77f91fef554ef83b772f00625945406569fbb66d6"
   },
   "documents/http-server-cl019-daemon-shell-selfheal-design-v1.0-20261212.md": {
     "slug": "http-server-cl019-daemon-shell-selfheal-design",
     "kind": "doc",
     "md_sha256": "351c85eb7cc0f02c30764e0cf66ef546a7dedb843f14b7c103d091b3bdcd1745",
     "page": "pages/http-server-cl019-daemon-shell-selfheal-design.html",
-    "page_sha256": "d43131ce809dbe12c7d054726a1eb120e0ef107d2dc19dfc8756489d21ec5a29"
+    "page_sha256": "106e159e21a3409ff831a80c6af14c9fea9b3a85d3fca1723fa8ed57ac9d96fb"
   },
   "README.md": {
     "slug": "readme",
     "kind": "doc",
     "md_sha256": "cdf6e9d2939be37930c68f9f96edc12051ee4af604c6c24b18cd129a6485a4a8",
     "page": "pages/readme.html",
-    "page_sha256": "7892f2426281b74093af8f23209a9b29780810c8230755f7752c909a43b1406d"
+    "page_sha256": "e9c04974c438474c6dc37aabc8ba6c702f27e2e02f3255cf58354c277018ad5c"
   },
   "README.zh.md": {
     "slug": "readme-zh",
     "kind": "doc",
     "md_sha256": "de150f114fc6298a2edad1b977b25eeadd37edc322b7d64ab3601757e2e8b7c9",
     "page": "pages/readme-zh.html",
-    "page_sha256": "c01596a3ae898af51002744d769b5d6e466898df76ce56e92d99cb73172a3908"
+    "page_sha256": "5cde014ecc84024010b3ad44454253934d65e4bf967f0c9898372b140e454f14"
   },
   "features.md": {
     "slug": "features",
     "kind": "doc",
     "md_sha256": "331cf14b82a93acdcc719b567b19a542ac9659f4dc0c2236d0a2431fbec90b60",
     "page": "pages/features.html",
-    "page_sha256": "95d3fcf2ab5ac35da6172c266753667933a4efdf7080ffbfae0048ff70bb4174"
+    "page_sha256": "f4d9ea961ba88ffdf5a40954ca582c44db91752e2d1b8738347d62d908038d9d"
   },
   "AGENTS.md": {
     "slug": "agents",
     "kind": "doc",
     "md_sha256": "f4fa4602de8d145cec706d487bf6c6200ad6f56323829ef5f0f2b135ac63cf06",
     "page": "pages/agents.html",
-    "page_sha256": "c02873e42ca625fcfd56ee1136137a3f9d806943ebaa8e74ee8ea8de131ed9fb"
+    "page_sha256": "4d46f3b3e7042d7ddb135a3cda2fcd00c6489346b1b2f78ee9e2441c6e1d71c5"
   }
 }

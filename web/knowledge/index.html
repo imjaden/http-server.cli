@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.14+tplf274d16b">
+<meta name="generator" content="html-gen v3.15+tpld60ed945">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HM 治理知识库</title>
+<title>HS 仓库知识库</title>
 <link rel="icon" type="image/png" href="/static/img/favicon.png" data-favicon-chain="1">
 <style>
 /* ═══════════════════════════════════════════
@@ -330,14 +330,15 @@ pre code { background: none; padding: 0; }
 .kw-map-item { display: inline-flex; align-items: center; gap: 5px; margin: 2px 4px 2px 0; padding: 3px 8px; border-radius: 6px; border: 1px solid #2a2a3e; background: rgba(79,70,229,0.06); color: #c7c7d6; font-size: 0.74rem; cursor: pointer; font-family: inherit; }
 .kw-map-item:hover { border-color: var(--cobalt-600); color: #fff; background: rgba(79,70,229,0.16); }
 .kw-map-item .kw-item-badge { font-size: 0.6rem; padding: 0 5px; border-radius: 8px; font-weight: 600; }
-.kw-map-col { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 148px; }
+/* td 必须保持 table-cell：改成 flex 会让整行表格退化为竖排（三列 x 全挤到首列） */
+.kw-map-col { min-width: 148px; }
 .kw-map-rest { display: none; flex-direction: column; align-items: flex-start; gap: 3px; }
 .kw-map-col.open .kw-map-rest { display: flex; }
 .kw-map-more { margin-top: 2px; padding: 2px 8px; font-size: 0.72rem; color: var(--cobalt-400, #818cf8);
   background: transparent; border: 1px dashed rgba(99,102,241,0.45); border-radius: 6px; cursor: pointer; }
 .kw-map-more:hover { color: #fff; background: rgba(79,70,229,0.18); border-color: var(--cobalt-600); }
 :root.light .kw-map-more { color: #4f46e5; border-color: rgba(79,70,229,0.35); }
-.kw-map-col .kw-map-item { margin: 0; }
+.kw-map-col .kw-map-item { display: flex; width: 100%; box-sizing: border-box; margin: 0 0 3px 0; text-align: left; }
 .kw-map-col .kw-map-empty { color: #3a3a4e; }
 /* ── CL047: 统一搜索面板（与 tool-nav-manager Spotlight 同构） ── */
 .kw-spot-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px); display: none; align-items: flex-start; justify-content: center; z-index: 1200; padding: 9vh 16px 24px; }
@@ -482,7 +483,7 @@ pre code { background: none; padding: 0; }
 <body>
 <!-- Top-Right Toolbar -->
 <div class="kw-toolbar" id="kwToolbar">
-  <button class="kw-tb-btn" id="kwSpotBtnTb" onclick="toggleKwSpot()" title="搜索（⌘/Ctrl+K）">🔍</button>
+  <button class="kw-tb-btn" id="kwSpotBtnTb" onclick="toggleKwSpot()" title="搜索（⌘/Ctrl+K · Ctrl+F）">🔍</button>
   <span class="kw-tb-divider"></span>
   <button class="kw-tb-btn active" id="kwLangZh" onclick="setKwLang('zh')" title="中文">🇨🇳</button>
   <button class="kw-tb-btn" id="kwLangEn" onclick="setKwLang('en')" title="English">🇺🇸</button>
@@ -499,14 +500,14 @@ pre code { background: none; padding: 0; }
     <div class="kw-sidebar-icon" onclick="toggleSidebar()" title="展开侧边栏">📚</div>
     <div class="kw-sidebar-header">
       <div class="kw-title-row">
-        <div class="sidebar-title" title="回到知识库根页">📚 HM 治理知识库</div>
+        <div class="sidebar-title" title="回到知识库根页">📚 HS 仓库知识库</div>
         <button class="kw-copy-path" id="kwCopyPathBtn" title="复制页面路径">⧉</button>
       </div>
       <div class="sub">documents + skills-governance · 6 篇 / 2 组</div>
     </div>
     <div id="kwSectionsContainer"></div>
     <div class="kw-sidebar-footer">
-      <button class="sb-btn" id="kwSearchBtn" onclick="toggleKwSpot()" title="搜索（⌘/Ctrl+K）">🔍</button>
+      <button class="sb-btn" id="kwSearchBtn" onclick="toggleKwSpot()" title="搜索（⌘/Ctrl+K · Ctrl+F）">🔍</button>
       <span style="flex:1"></span>
       <button class="sb-btn" id="collapseBtn" onclick="toggleSidebar()" title="折叠侧边栏">◀◀</button>
     </div>
@@ -516,7 +517,7 @@ pre code { background: none; padding: 0; }
     <div class="kw-tab-bar" id="kwTabBar"></div>
     <div class="kw-content">
       <div class="kw-welcome active" id="welcomePanel">
-        <div class="w-title">📚 HM 治理知识库</div>
+        <div class="w-title">📚 HS 仓库知识库</div>
         <div class="w-sub">横向按主题分类，纵向按子主题展开；正文页由源 md 生成，A 型表页（如本仓 Web 入口）由 JSON 渲染。</div>
         <div class="w-legend" id="wLegend"></div>
         <div class="kw-map" id="kwMap"></div>
@@ -539,7 +540,7 @@ pre code { background: none; padding: 0; }
       <button class="kw-spot-close" id="kwSpotClose">关闭</button>
     </div>
     <div class="kw-spot-results" id="kwSpotResults"></div>
-    <div class="kw-spot-hint">↑↓ 选择 · Enter 打开 · Esc 关闭</div>
+    <div class="kw-spot-hint">↑↓ 选择 · Enter 打开 · Esc 关闭 · Ctrl+F 搜索</div>
   </div>
 </div>
 
@@ -882,7 +883,7 @@ pre code { background: none; padding: 0; }
   }
 
   /* ═══════ CL047: 统一搜索面板（Spotlight，与 tool-nav-manager 同构） ═══════
-     入口 = ⌘/Ctrl+K 与 🔍 按钮；**不拦 ⌘F**（浏览器原生查找保留）。
+     入口 = ⌘/Ctrl+K、Ctrl+F 与 🔍 按钮；**不拦 ⌘F**（浏览器原生查找保留）。
      匹配面 = 条目标题 / 副标题(section) / 描述(desc) / 全名(page_title) / 分组。 */
   var _spotOpen = false, _spotSel = -1, _spotList = [];
 
@@ -1010,6 +1011,14 @@ pre code { background: none; padding: 0; }
       // ⌘/Ctrl+K 开关面板（不拦 ⌘F ⇒ 原生查找照旧可用）
       if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault(); toggleKwSpot(); return;
+      }
+      // Ctrl+F（非 ⌘F）幂等打开面板并聚焦输入框；⌘F 不拦 ⇒ 浏览器原生查找照旧
+      if (e.ctrlKey && !e.metaKey && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        if (!_spotOpen) openSpot();
+        var inpF = document.getElementById('kwSpotInput');
+        setTimeout(function() { if (inpF) { inpF.focus(); inpF.select(); } }, 0);
+        return;
       }
       if (!_spotOpen) return;
       if (e.key === 'Escape') { e.preventDefault(); closeSpot(); }
