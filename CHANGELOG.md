@@ -4,6 +4,15 @@
 
 _（待发版：随手追加，不冻结。发版时把本节条目剪到新版本节，并把新节标 `Released:`。）_
 
+### Added
+- **管理面板从「只能看」变成「能改」，并能被工具导航当菜单项点开**（HTTP-SERVER-CL020）— 之前 `hs dashboard` 只能手输地址打开，面板里既改不了服务注册（要回终端敲 `hs web add/update`），也看不到「这个实例是哪条指令起的」。现在：
+  - **两个页签**：`Instances(N)` 列正在跑的服务（7 列：Info / Port / Status / CPU / Memory / Last Access / Action），`Webs(N)` 是 `hs web list` 的增删改查（改完立刻落到同一份注册表，等价 `hs web add/update/remove`）。
+  - **实例能一键存成 Web 注册**：每行 `💾` 把这条启动指令连同名字/URL/端口预填好，确认即入库，下次一条命令就能起。
+  - **点 Info 看该实例的 JSON**（就是 `hs <path> -i <index> -p <port> -d --json` 那份数据），Tab 上的 `↗` 直接新页签打开，`📋` 复制地址；
+  - **Status 四态**（🟢 运行中 / 🟡 异常响应 / 🔴 无响应 / ⚫ 已停止）取代原来「健康 + 状态」两列；Last Access 显示成 `12/20 18:17:14`。
+  - 新增 **`hs dashboard --url [--json]`**：面板没起就自动拉起（实测 182ms 就绪）并输出地址，tool-nav 的「指令型菜单项」因此可以直接挂一条 `HS Dashboard`（命令 `hs dashboard --url --json`，无需 `-o`）。原有 `hs dashboard --json`（查服务列表）语义不变。
+  - 后端新增 `/api/web/list|add|update|remove`；`/api/status/<port>` 补 `url` / `last_access_display`（只加键，不删旧键）。
+
 ## 1.7.3 (2026-12-13)
 
 Released: PyPI 1.7.3 · tag v1.7.3 · CI https://github.com/imjaden/http-server.cli/actions/runs/49079855808

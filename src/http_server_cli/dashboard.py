@@ -9,6 +9,7 @@ hs dashboard — Web 仪表盘管理界面。
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -46,6 +47,27 @@ def _get_html(lang: str = 'zh') -> str:
         except FileNotFoundError:
             _DASHBOARD_CACHE[lang] = f'<html><body><h1>Dashboard HTML ({filename}) not found</h1></body></html>'
     return _DASHBOARD_CACHE[lang]
+
+
+def _build_instance_url(entry: dict, port: int) -> str:
+    """与 `hs <path> -i <index> -p <port> --json` 的 data.url 同口径。"""
+    domain = entry.get('domain', 'localhost')
+    url = f'http://{domain}:{port}'
+    index_page = entry.get('index_page') or ''
+    if index_page:
+        url += f'/{index_page}'
+    return url
+
+
+def _fmt_last_access(value: str) -> str:
+    """最近访问时间显示格式：ISO → 12/20 18:17:14；空/非法 → ''。"""
+    if not value:
+        return ''
+    text = str(value).strip().replace('T', ' ')
+    m = re.match(r'^\d{4}-(\d{2})-(\d{2})[ ](\d{2}:\d{2}:\d{2})', text)
+    if not m:
+        return text[:19]
+    return f'{m.group(1)}/{m.group(2)} {m.group(3)}'
 
 
 # ── Dashboard HTTP Handler ─────────────────────────────
@@ -113,6 +135,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._handle_get_status(int(port_str))
             else:
                 self._error('invalid port', 400)
+        elif path == '/api/web/list':
+            self._handle_web_list()
         elif path == '/api/info':
             self._handle_get_info()
         elif path.startswith('/api/ping/'):
@@ -168,6 +192,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         ('foreground' if entry.get('foreground') else 'normal'),
                 'started_at': started,
                 'last_access_at': entry.get('last_access_at', ''),
+                'last_access_display': _fmt_last_access(entry.get('last_access_at', '')),
                 'duration': self._format_duration(started),
                 'log_path': format_path(os.path.join(LOG_DIR, f"{entry['port']}.log")),
                 'index_page': entry.get('index_page', 'index.html'),
@@ -227,6 +252,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     ('foreground' if entry.get('foreground') else 'normal'),
             'started_at': entry.get('started_at'),
             'last_access_at': entry.get('last_access_at', ''),
+            'last_access_display': _fmt_last_access(entry.get('last_access_at', '')),
+            'url': _build_instance_url(entry, port),
             'duration': duration,
             'log_path': format_path(os.path.join(LOG_DIR, f"{port}.log")),
             'index_page': entry.get('index_page', 'index.html'),
@@ -313,6 +340,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._handle_restart(int(port_str))
             else:
                 self._error('invalid port', 400)
+        elif self.path == '/api/web/add':
+            self._handle_web_add()
+        elif self.path == '/api/web/update':
+            self._handle_web_update()
+        elif self.path == '/api/web/remove':
+            self._handle_web_remove()
         else:
             self._error('not found', 404)
 
@@ -411,6 +444,215 @@ class DashboardHandler(BaseHTTPRequestHandler):
             'new_port': new_port,
         }})
 
+
+    # ── Web 注册表（hs web list / add / update / remove 的 HTTP 入口） ──
+
+    def _read_body_json(self) -> Optional[dict]:
+        """读取并解析 POST 的 JSON 请求体；缺失按 {}、非法或过大返回 None。"""
+        try:
+            length = int(self.headers.get('Content-Length') or 0)
+        except (TypeError, ValueError):
+            return None
+        if length > 65536:
+            return None
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(length)
+        try:
+            data = json.loads(raw.decode('utf-8'))
+        except (ValueError, UnicodeDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    @staticmethod
+    def _web_services_sorted() -> tuple:
+        """读取 services.json 并归一化（排序 / domain_risk / 重复报告），与 `hs web list` 同口径。"""
+        from http_server_cli.services import ServiceStore, duplicates_report
+        store = ServiceStore()
+        services = store.list_all()
+        # 与 `hs web list` 默认排序一致：name → cmd → url（小写）
+        services.sort(key=lambda x: (x['name'].lower(), x['cmd'].lower(), (x.get('url') or '').lower()))
+        for svc in services:
+            cmd = (svc.get('cmd') or '').strip()
+            svc['domain_risk'] = bool(svc.get('use_domain') and cmd.startswith('hs '))
+        return services, duplicates_report(services)
+
+    def _handle_web_list(self) -> None:
+        from http_server_cli.services import DataCorruptionError
+        try:
+            services, dups = self._web_services_sorted()
+        except DataCorruptionError as e:
+            self._error(str(e), 500)
+            return
+        self._json({'success': True, 'command': 'web-list', 'data': {
+            'count': len(services), 'services': services, 'duplicates': dups}})
+
+    def _handle_web_add(self) -> None:
+        from http_server_cli.services import (
+            ServiceStore, DataCorruptionError, find_cmd_duplicate, find_near_names,
+        )
+        body = self._read_body_json()
+        if body is None:
+            self._error('invalid JSON body', 400)
+            return
+        name = str(body.get('name') or '').strip()
+        cmd = str(body.get('cmd') or '').strip()
+        url = (str(body.get('url')).strip() or None) if body.get('url') else None
+        open_mode = str(body.get('open') or 'url')
+        use_domain = bool(body.get('use_domain'))
+        use_port = bool(body.get('use_port'))
+        port = body.get('port')
+        if isinstance(port, str):
+            port = int(port) if port.strip().isdigit() else None
+        if port in ('', 0):
+            port = None
+        force = bool(body.get('force'))
+        for err in (ServiceStore.validate_name(name), ServiceStore.validate_cmd(cmd),
+                    ServiceStore.validate_open_mode(open_mode), ServiceStore.validate_url(url),
+                    ServiceStore.validate_port(port)):
+            if err:
+                self._error(err, 400)
+                return
+        if use_domain and cmd.startswith('hs '):
+            self._error('hs 型 cmd 不支持 --domain 注入（hs 自身无该 flag）', 400)
+            return
+        store = ServiceStore()
+        try:
+            existing = store.list_all()
+        except DataCorruptionError as e:
+            self._error(str(e), 500)
+            return
+        dup = find_cmd_duplicate(existing, cmd, exclude_name=name)
+        if dup and not force:
+            self._json({'success': False, 'error': f"已存在同名命令的注册 '{dup}'；传 force=true 覆盖",
+                        'existing': dup}, 409)
+            return
+        try:
+            store.add(name, cmd, url=url, open_mode=open_mode, use_domain=use_domain,
+                      use_port=use_port, port=port, force=force)
+        except ValueError as e:
+            msg = str(e)
+            self._json({'success': False, 'error': msg}, 409 if 'already exists' in msg else 400)
+            return
+        self._json({'success': True, 'command': 'web-add',
+                    'data': store.get(name) or {},
+                    'near': find_near_names(existing, name)})
+
+    def _handle_web_update(self) -> None:
+        from http_server_cli.services import ServiceStore, DataCorruptionError
+        body = self._read_body_json()
+        if body is None:
+            self._error('invalid JSON body', 400)
+            return
+        name = str(body.get('name') or '').strip()
+        if not name:
+            self._error('name is required', 400)
+            return
+        has = lambda key: key in body  # noqa: E731
+        cmd = body.get('cmd') if has('cmd') else None
+        url = body.get('url') if has('url') else None
+        open_mode = body.get('open') if has('open') else None
+        use_domain = bool(body['use_domain']) if has('use_domain') else None
+        use_port = bool(body['use_port']) if has('use_port') else None
+        port = body.get('port') if has('port') else None
+        if isinstance(port, str):
+            port = int(port) if port.strip().isdigit() else None
+        if port in ('', 0):
+            port = None
+        store = ServiceStore()
+        try:
+            found = store.update(name, cmd=cmd, url=url, open_mode=open_mode,
+                                 use_domain=use_domain, use_port=use_port, port=port)
+        except ValueError as e:
+            self._error(str(e), 400)
+            return
+        except DataCorruptionError as e:
+            self._error(str(e), 500)
+            return
+        if not found:
+            self._json({'success': False, 'error': f"service '{name}' not found"}, 404)
+            return
+        self._json({'success': True, 'command': 'web-update', 'data': store.get(name) or {}})
+
+    def _handle_web_remove(self) -> None:
+        from http_server_cli.services import ServiceStore, DataCorruptionError
+        body = self._read_body_json()
+        if body is None:
+            self._error('invalid JSON body', 400)
+            return
+        name = str(body.get('name') or '').strip()
+        if not name:
+            self._error('name is required', 400)
+            return
+        store = ServiceStore()
+        try:
+            removed = store.remove(name)
+        except DataCorruptionError as e:
+            self._error(str(e), 500)
+            return
+        if not removed:
+            self._json({'success': False, 'error': f"service '{name}' not found"}, 404)
+            return
+        self._json({'success': True, 'command': 'web-remove', 'data': {'name': name}})
+
+def _spawn_dashboard_daemon(port: int) -> tuple:
+    """后台拉起 dashboard（setsid 子进程）并登记 managed。返回 (proc, log_path)。"""
+    hs_entry = os.path.join(os.path.dirname(__file__), '__main__.py')
+    cmd = [sys.executable, hs_entry, 'dashboard', '-p', str(port)]
+    os.makedirs(LOG_DIR, exist_ok=True)
+    dashboard_log = os.path.join(LOG_DIR, 'dashboard.log')
+    log_fh = open(dashboard_log, 'a', buffering=1)
+    try:
+        proc = subprocess.Popen(
+            cmd, stdout=log_fh, stderr=subprocess.STDOUT,
+            preexec_fn=os.setsid if hasattr(os, 'setsid') else None,
+        )
+        log_fh.write(f'[{time.strftime("%Y-%m-%d %H:%M:%S")}] hs dashboard started (PID: {proc.pid}) → http://127.0.0.1:{port}\n')
+        log_fh.flush()
+    finally:
+        log_fh.close()
+    ManagedRegistry().add(name='dashboard', type_='http', port=port, pid=proc.pid)
+    return proc, dashboard_log
+
+
+def ensure_dashboard(port: int = 8180, wait_s: float = 10.0) -> dict:
+    """确保 dashboard 在跑，返回指令型菜单项需要的 url 信封字段。
+
+    state: 'running'（本来就在跑）| 'started'（本次拉起）。
+    供 `hs dashboard --url [--json]` 与 tool-nav 指令型菜单项调用（≤15s 返回含 data.url 的 JSON）。
+    """
+    t0 = time.time()
+    mreg = ManagedRegistry()
+    existing = mreg.find(name='dashboard')
+    if existing:
+        epid = existing.get('pid')
+        eport = existing.get('port')
+        if epid and is_process_alive(epid) and is_port_in_use(eport):
+            return {'url': f'http://127.0.0.1:{eport}/', 'port': eport, 'pid': epid,
+                    'state': 'running', 'elapsed_ms': int((time.time() - t0) * 1000)}
+        mreg.remove(name='dashboard')
+    if port == 8181:
+        raise ValueError('8181 为 mcp 保留端口；dashboard 请用 8180 或其他端口')
+    if is_port_in_use(port):
+        from http_server_cli.utils import find_available_port
+        free = find_available_port(port + 1)
+        if free is None:
+            raise RuntimeError(f'ports {port}-10000 are all occupied')
+        port = free
+    proc, _log = _spawn_dashboard_daemon(port)
+    deadline = time.time() + wait_s
+    while time.time() < deadline:
+        if is_port_in_use(port):
+            entry = ManagedRegistry().find(name='dashboard') or {}
+            pid = entry.get('pid') or proc.pid
+            return {'url': f'http://127.0.0.1:{port}/', 'port': port, 'pid': pid,
+                    'state': 'started', 'elapsed_ms': int((time.time() - t0) * 1000)}
+        if proc.poll() is not None:
+            break
+        time.sleep(0.1)
+    raise RuntimeError(f'dashboard not ready within {wait_s}s (port {port})')
+
+
 # ── 入口 ───────────────────────────────────────────────
 
 def serve(port: int = 8180, open_browser: bool = False,
@@ -492,25 +734,7 @@ def serve(port: int = 8180, open_browser: bool = False,
         port = new_port
 
     if daemon:
-        # 后台守护模式：fork 子进程启动服务
-        import subprocess as _sp
-        hs_entry = os.path.join(os.path.dirname(__file__), '__main__.py')
-        cmd = [sys.executable, hs_entry, 'dashboard', '-p', str(port)]
-        # 将守护进程的输出重定向到日志文件
-        os.makedirs(LOG_DIR, exist_ok=True)
-        dashboard_log = os.path.join(LOG_DIR, 'dashboard.log')
-        log_fh = open(dashboard_log, 'a', buffering=1)
-        proc = _sp.Popen(
-            cmd,
-            stdout=log_fh,
-            stderr=_sp.STDOUT,
-            preexec_fn=os.setsid if hasattr(os, 'setsid') else None,
-        )
-        # 写入启动日志
-        log_fh.write(f'[{time.strftime("%Y-%m-%d %H:%M:%S")}] hs dashboard started (PID: {proc.pid}) → http://127.0.0.1:{port}\n')
-        log_fh.flush()
-        # 注册 managed 条目
-        mreg.add(name='dashboard', type_='http', port=port, pid=proc.pid)
+        proc, dashboard_log = _spawn_dashboard_daemon(port)
         print(f'📊 hs dashboard (daemon) -> http://127.0.0.1:{port}  (PID: {proc.pid})')
         print(f'    📋 Log: {format_path(dashboard_log)}')
         if open_browser:

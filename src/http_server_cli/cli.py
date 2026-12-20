@@ -169,6 +169,7 @@ _HELP = """============================================================
   dashboard [start]
             启动 Web 管理面板（后台运行，默认端口 8180）
             -o 打开浏览器 / --json 一次性查询服务列表
+            --url [--json]  确保面板在跑并输出地址（指令型菜单项用，无需 -o）
   dashboard stop|status|restart [-p <port>]
             停止 / 查看状态 / 重启面板（未运行时提示 not running，不启动）
   mcp [start]|stop|status|restart
@@ -756,7 +757,27 @@ def _cmd_dashboard(manager, args):
     parser.add_argument('-o', '--open', action='store_true')
     parser.add_argument('-d', '--daemon', action='store_true')
     parser.add_argument('--json', action='store_true')
+    parser.add_argument('--url', action='store_true')
     parsed, _ = _parse_known_args(parser, args)
+    if parsed.url:
+        # 指令型菜单项契约：未起则后台起（≤10s 就绪）→ 输出 url（tool-nav `/api/cmd/resolve` 15s 超时）
+        from http_server_cli.dashboard import ensure_dashboard
+        from http_server_cli.utils import json_output
+        try:
+            info = ensure_dashboard(port=parsed.port)
+        except Exception as e:                      # noqa: BLE001 — 统一转成错误信封/文案
+            if parsed.json:
+                json_output(False, 'dashboard-url', error=str(e))
+            else:
+                print(f'❌ {e}', file=sys.stderr)
+            sys.exit(1)
+        if parsed.json:
+            json_output(True, 'dashboard-url', data=info)
+        else:
+            print(info['url'])
+        if parsed.open:
+            webbrowser.open(info['url'])
+        return
     from http_server_cli.dashboard import serve
     auto_daemon = parsed.daemon or parsed.open
     serve(port=parsed.port, open_browser=parsed.open,

@@ -118,13 +118,16 @@
 2. `hs dashboard [stop|status|restart] [--json]` — 管理仪表盘 ✅
 3. 中英文语言切换 — 🇨🇳 `/?lang=zh` ↔ 🇺🇸 `/en`，右上角悬浮 pill ✅
 4. 工具栏 — 60s 倒计时自动刷新 / 刷新按钮 / Kill All 一键关闭 ✅
-5. 服务器表格 — URL(Port) | Health | Status | CPU | Memory | Last Access | Action ✅
-6. 健康检查探活 — 🟢/🟡/🔴 圆点标识 HTTP 响应状态 ✅
+5. 双页签 — `Instances(N)`（运行实例）/ `Webs(N)`（`hs web` 注册表增删改查）✅ — `documents/http-server-cl020-dashboard-tabs-design-v1.0.md`
+5a. Instances 表 7 列 — Info（`Index:` / `Folder:` 两行，点击弹框看该实例 JSON）| Port（`{port} ↗📋`）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（`MM/DD HH:MM:SS`）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅
+5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 `hs web` 注册 ✅
+5c. `hs dashboard --url [--json]` — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅
+6. 健康检查探活 — `/api/ping/<port>` 驱动 Status 四态（健康列已并入 Status）✅
 7. 搜索过滤框 — 实例 >10 时自动显示，实时按端口/路径关键字过滤 ✅
 8. 状态弹框 — 端口/路径/PID/内存/启动时间/日志路径/最近访问 + 最近 50 行日志 ✅
 9. 一键复制 URL — 📋 按钮 ✅
 10. 全局异常捕捉 — `window.onerror` 覆盖层弹框显示完整 stack trace ✅
-11. REST API — list / status / kill / kill-all / ping / log / info ✅
+11. REST API — list / status / kill / kill-all / ping / log / info / web list·add·update·remove ✅
 
 ## MCP 集成
 
@@ -151,7 +154,7 @@
 
 ## 测试
 
-1. 23 个测试模块，778 个测试用例（778 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
+1. 23 个测试模块，800 个测试用例（800 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
 2. `conftest.py` — autouse 数据隔离 + monkeypatch 路径注入 ✅
 3. 集成测试模式 — mock `_COMMANDS` / `ensure_storage`，set `sys.argv`，catch `SystemExit` ✅
 

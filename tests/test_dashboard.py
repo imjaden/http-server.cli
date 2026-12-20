@@ -137,7 +137,7 @@ class TestHTMLPage:
         html = _get_html()
         assert 'hs dashboard' in html or 'HTTP Server Dashboard' in html
         assert '全部关闭' in html
-        assert 'URL（端口）' in html
+        assert '<th>Info</th>' in html and '<th>Port</th>' in html
         assert 'fetch' in html or '/api/servers' in html
 
     def test_html_has_refresh_script(self):
@@ -178,17 +178,20 @@ class TestHTMLPage:
             html = _get_html(lang)
             assert 'window.onerror' in html
 
-    def test_html_url_column_exists(self):
-        """中文版表格包含 URL（端口）列"""
+    def test_html_info_and_port_columns(self):
+        """中文版 Instances 表列头为 Info / Port（CL020 设计件口径）"""
         from http_server_cli.dashboard import _get_html
         html = _get_html()
-        assert 'URL（端口）' in html
+        assert '<th>Info</th>' in html
+        assert '<th>Port</th>' in html
 
     def test_html_status_column_exists(self):
-        """中文版表格包含 状态 列"""
+        """中文版表格包含 Status 列"""
         from http_server_cli.dashboard import _get_html
         html = _get_html()
-        assert '状态' in html
+        assert '<th>Status</th>' in html
+        for word in ('运行中', '异常响应', '无响应', '已停止'):
+            assert word in html          # CL020 D2 四态文案
 
     def test_html_cpu_column(self):
         """两个版本表格都包含 CPU 列"""
@@ -198,22 +201,22 @@ class TestHTMLPage:
             assert 'CPU' in html
 
     def test_html_memory_column(self):
-        """中文版表格包含 内存 列"""
+        """中文版表格包含 Memory 列"""
         from http_server_cli.dashboard import _get_html
         html = _get_html()
-        assert '内存' in html
+        assert '<th>Memory</th>' in html
 
     def test_html_last_access_column(self):
-        """中文版表格包含 最近访问 列"""
+        """中文版表格包含 Last Access 列"""
         from http_server_cli.dashboard import _get_html
         html = _get_html()
-        assert '最近访问' in html
+        assert '<th>Last Access</th>' in html
 
     def test_html_action_column(self):
-        """中文版表格包含 操作 列"""
+        """中文版表格包含 Action 列"""
         from http_server_cli.dashboard import _get_html
         html = _get_html()
-        assert '操作' in html
+        assert '<th>Action</th>' in html
 
     def test_html_version_footer(self):
         """两个版本 HTML 都包含版本号 footer 元素"""
@@ -381,7 +384,7 @@ class TestDashboardUrlWithIndex:
         for lang in ('zh', 'en'):
             html = _get_html(lang)
             assert "s.index_page && s.index_page !== 'index.html'" in html
-            assert "urlDisplay += '/'" in html or "urlDisplay += '/'" in html
+            assert "u += '/' + s.index_page" in html
 
 
 class TestApiEndpoints:
@@ -414,17 +417,18 @@ class TestApiEndpoints:
         assert resp['success']
         assert resp['log'] == ''
 
-    def test_html_has_health_column(self):
-        """中文版 HTML 包含健康列"""
+    def test_dashboard_html_has_status_states(self):
+        """中文版 HTML 含 Status 四态文案"""
         from http_server_cli.dashboard import _get_html
         html = _get_html('zh')
-        assert '健康' in html
+        assert '运行中' in html and '无响应' in html
 
-    def test_html_en_has_health_column(self):
-        """英文版 HTML 包含 Health 列"""
+    def test_html_en_has_status_column(self):
+        """英文版 HTML 包含 Status 列（健康并入 Status 四态，CL020）"""
         from http_server_cli.dashboard import _get_html
         html = _get_html('en')
-        assert 'Health' in html
+        assert '<th>Status</th>' in html
+        assert 'Running' in html
 
     def test_html_has_search_input(self):
         """两个版本 HTML 都包含搜索输入框"""
@@ -471,3 +475,274 @@ class TestApiEndpoints:
         assert resp['success']
         assert 'version' in resp
         assert len(resp['commands']) > 5
+
+
+# ── CL020：双页签（Instances / Webs）+ 指令型菜单项 ─────────────────
+
+class TestDashboardDualTabsUI:
+    def test_two_tabs_with_counts(self):
+        """两个页签带计数占位（Instances(N) / Webs(N)）"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert 'Instances(<span id="instances-count">' in html
+            assert 'Webs(<span id="webs-count">' in html
+
+    def test_info_cell_shows_index_and_folder(self):
+        """Info 两行：Index: {index-page} / Folder: {folder-path}"""
+        from http_server_cli.dashboard import _get_html
+        html = _get_html('zh')
+        assert 'Index: ' in html
+        assert 'Folder: ' in html
+        assert 'showServerInfo(' in html          # 点击弹框
+
+    def test_port_cell_opens_new_tab_and_copies(self):
+        """Port 展示 '{Port} ↗📋'：新页签打开 + 复制"""
+        from http_server_cli.dashboard import _get_html
+        html = _get_html('zh')
+        assert 'target="_blank"' in html
+        assert '↗</a>' in html
+        assert 'copyURL(event' in html
+
+    def test_status_and_action_single_line_ellipsis(self):
+        """Status / Action 单行 + 省略号截断"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert '.status-cell, .action-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' in html
+
+    def test_action_has_four_buttons(self):
+        """Action 四个动作：关闭 / 重启 / 复制指令 / 存为 Web"""
+        from http_server_cli.dashboard import _get_html
+        html = _get_html('zh')
+        for hook in ('confirmClose(', 'restartServer(', 'copyInstanceCmd(', 'openWebFormFromInstance('):
+            assert hook in html
+
+    def test_webs_tab_crud_hooks(self):
+        """Webs 页签接 4 个 /api/web/* 端点"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            for ep in ('/api/web/list', '/api/web/add', '/api/web/update', '/api/web/remove'):
+                assert ep in html
+
+    def test_instance_json_modal_shows_command_and_json(self):
+        """Info 弹框展示指令 + JSON.stringify 结果"""
+        from http_server_cli.dashboard import _get_html
+        html = _get_html('zh')
+        assert 'instanceCmd(s, true)' in html
+        assert 'JSON.stringify(info, null, 2)' in html
+
+
+class TestLastAccessFormat:
+    def test_iso_to_mmdd_hhmmss(self):
+        from http_server_cli.dashboard import _fmt_last_access
+        assert _fmt_last_access('2026-12-20T18:17:14') == '12/20 18:17:14'
+        assert _fmt_last_access('2026-12-20 18:17:14.123456') == '12/20 18:17:14'
+
+    def test_empty_and_none(self):
+        from http_server_cli.dashboard import _fmt_last_access
+        assert _fmt_last_access('') == ''
+        assert _fmt_last_access(None) == ''
+
+
+class TestWebRegistryApi:
+    """`/api/web/*` 与 `hs web` 同库同口径。"""
+
+    @staticmethod
+    def _handler(body=None):
+        import io
+        from http_server_cli.dashboard import DashboardHandler
+        from http_server_cli.server import ServerManager
+        h = DashboardHandler.__new__(DashboardHandler)
+        h.manager = ServerManager()
+        h._resp = None
+        h._json = lambda d, s=200: setattr(h, '_resp', (d, s))
+        h._error = lambda msg, s=404: setattr(h, '_resp', ({'error': msg, 'success': False}, s))
+        if body is not None:
+            raw = json.dumps(body).encode('utf-8')
+            h.headers = {'Content-Length': str(len(raw))}
+            h.rfile = io.BytesIO(raw)
+        return h
+
+    def test_web_list_matches_cli_store(self):
+        from http_server_cli.services import ServiceStore
+        ServiceStore().add('demo', 'hs /tmp/demo -p 8099 -d',
+                           url='http://127.0.0.1:8099', port=8099, use_port=True)
+        h = self._handler()
+        h._handle_web_list()
+        resp, status = h._resp
+        assert status == 200 and resp['success']
+        assert resp['data']['count'] == 1
+        svc = resp['data']['services'][0]
+        assert svc['name'] == 'demo' and svc['port'] == 8099
+        assert 'domain_risk' in svc and 'duplicates' in resp['data']
+
+    def test_web_add_ok_then_duplicate_cmd_409(self):
+        h = self._handler({'name': 'a', 'cmd': 'dk server start --daemon --open', 'url': '', 'open': 'url'})
+        h._handle_web_add()
+        resp, status = h._resp
+        assert status == 200 and resp['success'] and resp['data']['name'] == 'a'
+        h2 = self._handler({'name': 'b', 'cmd': 'dk server start --daemon --open'})
+        h2._handle_web_add()
+        resp2, status2 = h2._resp
+        assert status2 == 409 and resp2['success'] is False and 'a' in resp2['error']
+
+    def test_web_add_rejects_bad_name_and_hs_domain(self):
+        h = self._handler({'name': 'bad name!', 'cmd': 'x'})
+        h._handle_web_add()
+        assert h._resp[1] == 400
+        h2 = self._handler({'name': 'hsx', 'cmd': 'hs /tmp/x -p 8098 -d', 'use_domain': True})
+        h2._handle_web_add()
+        assert h2._resp[1] == 400
+
+    def test_web_add_force_overwrites(self):
+        from http_server_cli.services import ServiceStore
+        ServiceStore().add('a', 'dk server start', port=8001, use_port=True)
+        h = self._handler({'name': 'a', 'cmd': 'dk server start', 'port': 8002, 'use_port': True, 'force': True})
+        h._handle_web_add()
+        resp, status = h._resp
+        assert status == 200 and resp['data']['port'] == 8002
+
+    def test_web_update_and_remove(self):
+        from http_server_cli.services import ServiceStore
+        ServiceStore().add('demo', 'hs /tmp/demo -p 8099 -d', port=8099, use_port=True)
+        h = self._handler({'name': 'demo', 'url': 'http://127.0.0.1:8099', 'open': 'both'})
+        h._handle_web_update()
+        resp, status = h._resp
+        assert status == 200
+        assert resp['data']['url'] == 'http://127.0.0.1:8099'
+        assert resp['data']['open'] == 'both'
+        h2 = self._handler({'name': 'demo'})
+        h2._handle_web_remove()
+        assert h2._resp[1] == 200 and h2._resp[0]['success']
+        h3 = self._handler({'name': 'demo'})
+        h3._handle_web_remove()
+        assert h3._resp[1] == 404
+
+    def test_web_update_unknown_is_404(self):
+        h = self._handler({'name': 'nope', 'cmd': 'x'})
+        h._handle_web_update()
+        assert h._resp[1] == 404
+
+    def test_status_payload_is_superset_of_cli_start_json(self):
+        """D1：/api/status 的 data 覆盖 `hs <path> -i <index> -p <port> -d --json` 的 data 键 + 展示字段。"""
+        from http_server_cli.server import ServerManager
+        mgr = ServerManager()
+        mgr.registry.add(port=18099, path='/tmp/proj', pid=os.getpid(),
+                         domain='127.0.0.1', index_page='index.html', daemon=True)
+        h = self._handler()
+        h.manager = mgr
+        h._handle_get_status(18099)
+        resp, status = h._resp
+        assert status == 200 and resp['data']['found']
+        for key in ('url', 'port', 'path', 'pid', 'started_at', 'index_page', 'stats', 'duration',
+                    'last_access_display'):
+            assert key in resp['data']
+        assert resp['data']['url'] == 'http://127.0.0.1:18099/index.html'
+
+    def test_servers_list_has_last_access_display(self):
+        from http_server_cli.server import ServerManager
+        mgr = ServerManager()
+        mgr.registry.add(port=18098, path='/tmp/proj2', pid=os.getpid(),
+                         domain='127.0.0.1', index_page='index.html')
+        h = self._handler()
+        h.manager = mgr
+        servers = h._get_server_list()['servers']
+        row = [x for x in servers if x['port'] == 18098][0]
+        assert 'last_access_display' in row
+
+
+class TestEnsureDashboard:
+    """`hs dashboard --url --json` 契约（tool-nav 指令型菜单项：≤15s 返回 data.url）。"""
+
+    def _free_port(self):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+        s.close()
+        return port
+
+    def test_ensure_dashboard_started_then_running(self, monkeypatch, tmp_path):
+        import importlib
+        import signal
+        import time
+        from http_server_cli import dashboard as dash_mod
+        from http_server_cli.utils import is_port_in_use
+        # 父子进程都落同一沙箱（不碰真实 ~/.http-server.cli）
+        data_dir = tmp_path / 'data'
+        data_dir.mkdir()
+        monkeypatch.setattr('http_server_cli.utils.DATA_DIR', str(data_dir))
+        monkeypatch.setattr('http_server_cli.utils.LOG_DIR', str(data_dir / 'logs'))
+        monkeypatch.setattr(dash_mod, 'LOG_DIR', str(data_dir / 'logs'))
+        monkeypatch.setenv('HS_DATA_DIR', str(data_dir))
+        port = self._free_port()
+        info = dash_mod.ensure_dashboard(port=port, wait_s=10.0)
+        pid = info['pid']
+        try:
+            assert info['state'] == 'started'
+            assert info['url'] == f'http://127.0.0.1:{port}/'
+            assert is_port_in_use(port)
+            info2 = dash_mod.ensure_dashboard(port=port, wait_s=10.0)
+            assert info2['state'] == 'running' and info2['port'] == port
+        finally:
+            try:
+                os.killpg(os.getpgid(pid), signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+            for _ in range(60):
+                if not is_port_in_use(port):
+                    break
+                time.sleep(0.05)
+        assert not is_port_in_use(port)
+
+
+class TestDashboardUrlCli:
+    """`hs dashboard --url [--json]`：指令型菜单项契约（tool-nav 白名单 hs + 要 data.url）。"""
+
+    def _run(self, monkeypatch, capsys, argv, fake=None, ret=None, err=None):
+        import sys as _sys
+        from http_server_cli.cli import main
+        monkeypatch.setattr('http_server_cli.cli.ensure_storage', lambda: None)
+        if err is not None:
+            def boom(port=8180, wait_s=10.0):
+                raise RuntimeError(err)
+            monkeypatch.setattr('http_server_cli.dashboard.ensure_dashboard', boom)
+        else:
+            monkeypatch.setattr('http_server_cli.dashboard.ensure_dashboard',
+                                lambda port=8180, wait_s=10.0: fake)
+        monkeypatch.setattr(_sys, 'argv', argv)
+        code = None
+        try:
+            main()
+        except SystemExit as e:
+            code = e.code
+        return capsys.readouterr().out, code
+
+    def test_url_json_envelope(self, monkeypatch, capsys):
+        info = {'url': 'http://127.0.0.1:8180/', 'port': 8180, 'pid': 4242,
+                'state': 'started', 'elapsed_ms': 12}
+        out, code = self._run(monkeypatch, capsys, ['hs', 'dashboard', '--url', '--json'], fake=info)
+        assert code is None
+        payload = json.loads(out[out.index('{'):])
+        assert payload['success'] is True
+        assert payload['data']['url'] == 'http://127.0.0.1:8180/'
+        assert payload['data']['state'] == 'started'
+
+    def test_url_plain_prints_url_only(self, monkeypatch, capsys):
+        info = {'url': 'http://127.0.0.1:8180/', 'port': 8180, 'pid': 4242,
+                'state': 'running', 'elapsed_ms': 3}
+        out, code = self._run(monkeypatch, capsys, ['hs', 'dashboard', '--url'], fake=info)
+        assert code is None and out.strip() == 'http://127.0.0.1:8180/'
+
+    def test_url_json_failure_envelope_rc1(self, monkeypatch, capsys):
+        out, code = self._run(monkeypatch, capsys, ['hs', 'dashboard', '--url', '--json'],
+                              err='dashboard not ready within 10.0s')
+        assert code == 1
+        payload = json.loads(out[out.index('{'):])
+        assert payload['success'] is False and 'not ready' in payload['error']
+
+    def test_help_mentions_url(self):
+        from http_server_cli.cli import _HELP
+        text = '\n'.join(_HELP) if isinstance(_HELP, (list, tuple)) else str(_HELP)
+        assert '--url' in text and '指令型菜单项' in text
