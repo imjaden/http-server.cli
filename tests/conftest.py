@@ -38,7 +38,14 @@ def _isolate_data_dir(monkeypatch):
                         os.path.join(tmp, 'legacy'))
     monkeypatch.setattr('http_server_cli.utils.CONFIG_PATH', cfg_path)
     monkeypatch.setattr('http_server_cli.utils.REGISTRY_PATH', reg_path)
+    monkeypatch.setattr('http_server_cli.utils.HISTORY_PATH',
+                        os.path.join(tmp, 'history.json'))
     monkeypatch.setattr('http_server_cli.utils.LOG_DIR', log_dir)
+
+    # CL021：history 模块 `from utils import HISTORY_PATH` 按值绑定 ⇒ 必须补打（否则
+    # 用例会读写真实 ~/.http-server.cli/history.json）
+    import http_server_cli.history as _history_mod
+    monkeypatch.setattr(_history_mod, 'HISTORY_PATH', os.path.join(tmp, 'history.json'))
 
     # config 模块（from utils import CONFIG_PATH）
     monkeypatch.setattr('http_server_cli.config.CONFIG_PATH', cfg_path)
