@@ -2,7 +2,7 @@
 <!-- hm-docs-src-sha256: de150f114fc6298a2edad1b977b25eeadd37edc322b7d64ab3601757e2e8b7c9 -->
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.15+tpl79925cdd">
+<meta name="generator" content="html-gen v3.16+tpl149e036c">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>http-server.cli · 中文说明（README.zh）</title>
@@ -363,6 +363,15 @@ body.width-xwide .doc-body { max-width: min(100%, 1600px); }
 pre:hover .copy-btn { opacity: 1; }
 .copy-btn:hover { background: rgba(79,70,229,0.2); color: var(--cobalt-400); border-color: var(--cobalt-600); }
 .doc-body blockquote { border-left: 3px solid var(--cobalt-600); margin: 0.1rem 0; padding: 2px 16px; background: rgba(79,70,229,0.06); color: #b0b0c0; }
+/* CL069: 引用块每行一个 .bq-line（一个 blockquote 容纳连续引用行） */
+.doc-body blockquote .bq-line + .bq-line { margin-top: 2px; }
+/* CL070: 顶部引用折叠 — >4 行折叠为前 3 行 + 「…点击查看完整引用」；单行溢出省略可点开 */
+.doc-body blockquote.doc-quote-collapsed .bq-line:nth-child(n+4) { display: none; }
+.doc-body blockquote .bq-more { display: none; cursor: pointer; color: var(--cobalt-400, #8b8bf0); font-size: 0.8rem; margin-top: 2px; }
+.doc-body blockquote.doc-quote-collapsed .bq-more { display: block; }
+.doc-body blockquote.doc-quote-one .bq-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-body blockquote.doc-quote-one.clampable .bq-line { cursor: pointer; }
+.doc-body blockquote.doc-quote-one.expanded .bq-line { white-space: normal; overflow: visible; }
 .doc-body hr { border: none; border-top: 1px solid #2a2a3e; margin: 0.5rem 0; }
 .doc-body img { max-width: 100%; border-radius: var(--radius-md); margin: 1rem 0; }
 .doc-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #2a2a3e; font-size: 0.75rem; color: #6b7280; }
@@ -520,11 +529,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <p>  &lt;span&gt; · &lt;/span&gt;</p>
 <p>  &lt;a href="https://pypi.org/project/http-server-cli"&gt;&lt;img src="https://pypi.org/static/images/favicon.35549fe8.ico" width="16" height="16" alt="PyPI"&gt; PyPI&lt;/a&gt;</p>
 <p>&lt;/p&gt;</p>
-<blockquote>忘记端口，只管预览 — Forget ports. Just preview.</blockquote>
-<p>&gt;</p>
-<blockquote>基于 <code>python3 -m http.server</code>，零外部依赖。项目目录下 <code>hs -o</code> 一键预览。</blockquote>
-<p>&gt;</p>
-<blockquote>hs 是独立工具，与 npm 的 http-server 包无关。</blockquote>
+<blockquote><div class="bq-line">忘记端口，只管预览 — Forget ports. Just preview.</div><div class="bq-line">基于 <code>python3 -m http.server</code>，零外部依赖。项目目录下 <code>hs -o</code> 一键预览。</div><div class="bq-line">hs 是独立工具，与 npm 的 http-server 包无关。</div></blockquote>
 <ul>
 <li>[x] <strong>零外部依赖</strong> — 仅需 Python 3.9+，macOS/Linux/Windows（<code>pip install http-server-cli</code>）</li>
 </ul>
@@ -567,7 +572,7 @@ hs mcp stop|status|restart</code></pre>
     args: ["mcp", "--transport", "stdio"]
     transport: stdio</code></pre>
 <p>粘贴到 AI 工具的 MCP 配置并重启，agent 即可列出服务、读取书签/历史、搜索运行实例并执行管理操作。</p>
-<blockquote>AI agent 建议先 <code>hs prompt hs-cli</code> — 零依赖拿完整用法，不用猜参数。</blockquote>
+<blockquote><div class="bq-line">AI agent 建议先 <code>hs prompt hs-cli</code> — 零依赖拿完整用法，不用猜参数。</div></blockquote>
 <h2 id="安装">安装</h2>
 <pre><code class="language-bash">pip install http-server-cli
 # 或：pip install --upgrade http-server-cli</code></pre>
@@ -778,11 +783,7 @@ hs web add panel --cmd 'dk server start --daemon --open' --domain   # 注入 con
 # --domain 无值 flag（写 `--domain ＜值＞` → 未识别参数）；域名由 hs set domain 决定
 # --domain 仅当 cmd 自身支持 --domain（dk/daily-checker）；hs 型 cmd domain 由 config.json 统一决定
 # hs 型 cmd + --domain → fail-closed (exit 2)，--force-domain 逃生</code></pre>
-<blockquote><code>services.json</code> 独立于 bookmarks.json：bookmark 把名称映射到静态目录；<code>hs web</code> 把名称映射到任意命令。</blockquote>
-<blockquote>退出码（CL005）：<code>hs web</code> 用法错误（缺 <code>--cmd</code> / 名冲突 / 名已存在 / 非法 url·open / 无更新参数）→ <code>2</code>；运行期失败（名不存在 / services 损坏 / 执行命令退出码非 0）→ <code>1</code>；成功与「已运行」幂等 → <code>0</code>。</blockquote>
-<blockquote>退出码（CL005 收口）：<code>hs set</code> / <code>hs search</code> 用法错误 → <code>2</code>；<code>hs dashboard</code> / <code>hs mcp</code> 的 <code>stop</code>・<code>restart</code> 未运行 → <code>1</code>（<code>status</code> 仍为 <code>0</code>）；<code>--json</code> 一律先输出可解析失败信封。</blockquote>
-<blockquote>启动锁（CL005）：同一目录的并发启动由目录级锁串行化（<code>~/.http-server.cli/locks/</code>）。第二次调用幂等返回运行中的 URL（退出码 0）；另一实例启动中则 fail-closed 并提示持锁 PID。锁常量可用 <code>HS_LOCK_TTL</code> / <code>HS_LOCK_WAIT</code> / <code>HS_LOCK_POLL</code> / <code>HS_LOCK_WRITE_GRACE</code> 覆盖（非法值退回默认）。错误/警告文案输出到 <strong>stderr</strong>（stdout 只承载主产物：URL / 清单 / JSON 信封）。</blockquote>
-<blockquote>推广：<code>hs prompt hs-web</code> — 跨项目 web 服务注册指南（daily-checker / llm-radar / html-gen / jaden.tech 等模块接入）。</blockquote>
+<blockquote><div class="bq-line"><code>services.json</code> 独立于 bookmarks.json：bookmark 把名称映射到静态目录；<code>hs web</code> 把名称映射到任意命令。</div><div class="bq-line">退出码（CL005）：<code>hs web</code> 用法错误（缺 <code>--cmd</code> / 名冲突 / 名已存在 / 非法 url·open / 无更新参数）→ <code>2</code>；运行期失败（名不存在 / services 损坏 / 执行命令退出码非 0）→ <code>1</code>；成功与「已运行」幂等 → <code>0</code>。</div><div class="bq-line">退出码（CL005 收口）：<code>hs set</code> / <code>hs search</code> 用法错误 → <code>2</code>；<code>hs dashboard</code> / <code>hs mcp</code> 的 <code>stop</code>・<code>restart</code> 未运行 → <code>1</code>（<code>status</code> 仍为 <code>0</code>）；<code>--json</code> 一律先输出可解析失败信封。</div><div class="bq-line">启动锁（CL005）：同一目录的并发启动由目录级锁串行化（<code>~/.http-server.cli/locks/</code>）。第二次调用幂等返回运行中的 URL（退出码 0）；另一实例启动中则 fail-closed 并提示持锁 PID。锁常量可用 <code>HS_LOCK_TTL</code> / <code>HS_LOCK_WAIT</code> / <code>HS_LOCK_POLL</code> / <code>HS_LOCK_WRITE_GRACE</code> 覆盖（非法值退回默认）。错误/警告文案输出到 <strong>stderr</strong>（stdout 只承载主产物：URL / 清单 / JSON 信封）。</div><div class="bq-line">推广：<code>hs prompt hs-web</code> — 跨项目 web 服务注册指南（daily-checker / llm-radar / html-gen / jaden.tech 等模块接入）。</div></blockquote>
 <h3 id="dashboard">Dashboard</h3>
 <table><thead><tr>
 <th>命令</th>
@@ -800,7 +801,7 @@ hs web add panel --cmd 'dk server start --daemon --open' --domain   # 注入 con
 <td>子命令</td>
 </tr>
 </tbody></table>
-<blockquote>托管服务（dashboard、MCP SSE）登记在 <code>registry-managed.json</code>；<code>hs kill-all</code> 不会关闭它们。</blockquote>
+<blockquote><div class="bq-line">托管服务（dashboard、MCP SSE）登记在 <code>registry-managed.json</code>；<code>hs kill-all</code> 不会关闭它们。</div></blockquote>
 <h3 id="mcp-ai-agent-集成">MCP（AI Agent 集成）</h3>
 <table><thead><tr>
 <th>命令</th>
@@ -983,6 +984,38 @@ python3 -m pytest tests/</code></pre>
   const toc  = document.getElementById('toc');
   const headings = body.querySelectorAll('h2, h3');
   const tocItems = [];
+
+  /* ═══════ CL070: 顶部引用折叠 ═══════
+     >4 行 → 只显前 3 行 + 第 4 行「…点击查看完整引用」可点开；
+     单行引用溢出 → 单行省略 + 点击切换展开/收起。 */
+  (function initTopQuote() {
+    var q = body && body.firstElementChild;
+    if (!q || q.tagName !== 'BLOCKQUOTE' || q.classList.contains('callout')) return;
+    var lines = q.querySelectorAll('.bq-line');
+    if (!lines.length) return;
+    if (lines.length > 4) {
+      q.classList.add('doc-quote-collapsed');
+      var more = document.createElement('div');
+      more.className = 'bq-more';
+      more.setAttribute('role', 'button');
+      more.setAttribute('tabindex', '0');
+      more.textContent = '…点击查看完整引用';
+      var expand = function() { q.classList.remove('doc-quote-collapsed'); };
+      more.addEventListener('click', expand);
+      more.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') expand(); });
+      q.appendChild(more);
+    } else if (lines.length === 1) {
+      var ln = lines[0];
+      q.classList.add('doc-quote-one');   // 先上 nowrap 再量，否则换行态量不出溢出
+      if (ln.scrollWidth > ln.clientWidth + 1) {
+        q.classList.add('clampable');
+        ln.title = '点击展开完整引用';
+        ln.addEventListener('click', function() { q.classList.toggle('expanded'); });
+      } else {
+        q.classList.remove('doc-quote-one');
+      }
+    }
+  })();
 
   /* ═══════ i18n & Theme ═══════ */
   var _lang = localStorage.getItem('html-gen:doc_lang');

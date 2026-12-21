@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.15+tpld60ed945">
+<meta name="generator" content="html-gen v3.16+tpl43938333">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HS 仓库知识库</title>
@@ -276,7 +276,7 @@ pre code { background: none; padding: 0; }
 }
 .kw-sidebar-header .sidebar-title { font-size: 0.82rem; font-weight: 700; color: var(--cobalt-400); cursor: pointer; }
 .kw-sidebar-header .sidebar-title:hover { color: var(--cobalt-300); }
-.kw-sidebar-header .sub { font-size: 0.7rem; color: #6b7280; margin-top: 2px; }
+.kw-sidebar-header .sub { font-size: 0.7rem; color: #6b7280; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kw-sections { flex: 1; overflow-y: auto; padding: 6px 0; display: none; }
 .kw-sections.active { display: block; }
 .kw-section-title {
@@ -370,7 +370,16 @@ pre code { background: none; padding: 0; }
 .kw-sidebar-resize:hover, .kw-sidebar-resize.active { background: var(--cobalt-600); opacity: 0.4; }
 
 /* ── Top-Right Toolbar ── */
-.kw-toolbar { position: fixed; top: 12px; right: 88px; z-index: 900; display: flex; align-items: center; gap: 2px; background: rgba(17,17,27,0.88); backdrop-filter: blur(12px); border: 1px solid #2a2a3e; border-radius: 28px; padding: 3px 5px; }
+.kw-toolbar { position: fixed; top: 4px; right: 88px; z-index: 900; display: flex; align-items: center; gap: 2px; background: rgba(17,17,27,0.88); backdrop-filter: blur(12px); border: 1px solid #2a2a3e; border-radius: 28px; padding: 3px 5px; }
+/* CL071: 嵌入设置面板（文档侧栏 / 工具栏 / 宽度模式） */
+.kw-cfg-panel { position: fixed; top: 48px; right: 88px; z-index: 901; display: none; min-width: 232px; padding: 10px 12px; background: rgba(17,17,27,0.96); backdrop-filter: blur(12px); border: 1px solid #2a2a3e; border-radius: 12px; color: #c0c4d0; font-size: 0.75rem; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.kw-cfg-panel.open { display: block; }
+:root.light .kw-cfg-panel { background: rgba(255,255,255,0.98); border-color: #ddd; color: #333; }
+.kw-cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.kw-cfg-row label { cursor: pointer; user-select: none; }
+.kw-cfg-row select { background: #11111b; color: #c0c4d0; border: 1px solid #2a2a3e; border-radius: 6px; padding: 2px 6px; font-size: 0.72rem; }
+:root.light .kw-cfg-row select { background: #fff; color: #333; border-color: #ddd; }
+.kw-cfg-hint { color: #6b7280; font-size: 0.68rem; padding-top: 2px; }
 :root.light .kw-toolbar { background: rgba(255,255,255,0.88); border-color: #ddd; }
 .kw-tb-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent; color: #9ca3af; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; font-family: inherit; }
 .kw-tb-btn:hover { background: rgba(79,70,229,0.15); color: #e0e0e0; }
@@ -489,6 +498,22 @@ pre code { background: none; padding: 0; }
   <button class="kw-tb-btn" id="kwLangEn" onclick="setKwLang('en')" title="English">🇺🇸</button>
   <span class="kw-tb-divider"></span>
   <button class="kw-tb-btn" id="kwThemeBtn" onclick="toggleKwTheme()" title="切换主题">🌙</button>
+  <span class="kw-tb-divider"></span>
+  <button class="kw-tb-btn" id="kwCfgBtn" onclick="toggleKwCfg()" title="嵌入设置（文档侧栏 / 工具栏 / 宽度）">⚙️</button>
+</div>
+<div class="kw-cfg-panel" id="kwCfgPanel">
+  <div class="kw-cfg-row"><label for="kwCfgSidebar">显示文档标题侧边栏</label><input type="checkbox" id="kwCfgSidebar" onchange="applyKwCfg()"></div>
+  <div class="kw-cfg-row"><label for="kwCfgToolbar">显示文档工具栏</label><input type="checkbox" id="kwCfgToolbar" onchange="applyKwCfg()"></div>
+  <div class="kw-cfg-row"><label for="kwCfgWidth">宽度模式</label>
+    <select id="kwCfgWidth" onchange="applyKwCfg()">
+      <option value="">跟随条目</option>
+      <option value="narrow">narrow</option>
+      <option value="medium">medium</option>
+      <option value="wide">wide</option>
+      <option value="xwide">xwide</option>
+    </select>
+  </div>
+  <div class="kw-cfg-hint">仅影响嵌入的文档页，实时生效并记住</div>
 </div>
 
 
@@ -587,13 +612,67 @@ pre code { background: none; padding: 0; }
 
   function updateSub() {
     var sub = document.querySelector('.kw-sidebar-header .sub');
-    if (sub) {
-      var base = (sub.textContent || '').replace(/\s*共\s+\d+\s*条目.*/, '').trim();
-      var label = _kwLang === 'en' ? ' items' : ' 条目';
-      sub.textContent = (base ? base + ' · ' : '') + '共 ' + ITEMS.length + label;
-    }
+    if (!sub) return;
+    // CL071: 副标题单行（CSS ellipsis）+ 重排「共 N 条目 · M 篇 / G 组 · 源」；
+    // data-raw 存注入的原始文本，重复调用不叠加
+    if (!sub.hasAttribute('data-raw')) sub.setAttribute('data-raw', (sub.textContent || '').trim());
+    var parts = (sub.getAttribute('data-raw') || '').split(/\s+·\s+/).filter(Boolean);
+    var statIdx = -1;
+    parts.forEach(function(p, i) { if (statIdx === -1 && /\d+\s*篇/.test(p)) statIdx = i; });
+    var stat = statIdx >= 0 ? parts.splice(statIdx, 1)[0] : '';
+    var label = _kwLang === 'en' ? ' items' : ' 条目';
+    var out = ['共 ' + ITEMS.length + label].concat(stat ? [stat] : []).concat(parts).join(' · ');
+    sub.textContent = out;
+    sub.title = out;
   }
   updateSub();
+
+  /* ═══════ CL071: 嵌入设置（文档侧栏 / 工具栏 / 宽度模式） ═══════
+     优先级: 用户显式设置 > item.width 显式值 > url 含 overview 推导 wide > medium */
+  var KW_CFG_KEY = 'html-gen:kw_embed';
+  var kwCfg = { sidebar: '0', toolbar: '0', width: '' };
+  try {
+    var _kwCfgSaved = JSON.parse(localStorage.getItem(KW_CFG_KEY) || 'null');
+    if (_kwCfgSaved && typeof _kwCfgSaved === 'object') {
+      if (_kwCfgSaved.sidebar === '1' || _kwCfgSaved.sidebar === '0') kwCfg.sidebar = _kwCfgSaved.sidebar;
+      if (_kwCfgSaved.toolbar === '1' || _kwCfgSaved.toolbar === '0') kwCfg.toolbar = _kwCfgSaved.toolbar;
+      if (['narrow', 'medium', 'wide', 'xwide'].indexOf(_kwCfgSaved.width) !== -1) kwCfg.width = _kwCfgSaved.width;
+    }
+  } catch (e) {}
+  function _syncKwCfgUI() {
+    var s = document.getElementById('kwCfgSidebar'), t = document.getElementById('kwCfgToolbar'), w = document.getElementById('kwCfgWidth');
+    if (s) s.checked = kwCfg.sidebar === '1';
+    if (t) t.checked = kwCfg.toolbar === '1';
+    if (w) w.value = kwCfg.width || '';
+  }
+  function _kwFrameSrc(item) {
+    var _rxW = ['narrow', 'medium', 'wide', 'xwide'].indexOf(item.width) !== -1 ? item.width
+             : (item.url.indexOf('overview') !== -1 ? 'wide' : '');
+    var _w = kwCfg.width || _rxW;
+    return item.url + (item.url.indexOf('?') !== -1 ? '&' : '?') + (_w ? 'width=' + _w + '&' : '')
+         + 'sidebar=' + kwCfg.sidebar + '&toolbar=' + kwCfg.toolbar + '&t=' + Date.now();
+  }
+  window.toggleKwCfg = function() {
+    var p = document.getElementById('kwCfgPanel');
+    if (!p) return;
+    _syncKwCfgUI();
+    p.classList.toggle('open');
+  };
+  window.applyKwCfg = function() {
+    var s = document.getElementById('kwCfgSidebar'), t = document.getElementById('kwCfgToolbar'), w = document.getElementById('kwCfgWidth');
+    kwCfg.sidebar = s && s.checked ? '1' : '0';
+    kwCfg.toolbar = t && t.checked ? '1' : '0';
+    kwCfg.width = w ? w.value : '';
+    try { localStorage.setItem(KW_CFG_KEY, JSON.stringify(kwCfg)); } catch (e) {}
+    if (typeof window._kwReloadFrame === 'function') window._kwReloadFrame();
+  };
+  document.addEventListener('click', function(e) {
+    var p = document.getElementById('kwCfgPanel');
+    if (!p || !p.classList.contains('open')) return;
+    if (e.target && e.target.closest && (e.target.closest('#kwCfgPanel') || e.target.closest('#kwCfgBtn'))) return;
+    p.classList.remove('open');
+  });
+  _syncKwCfgUI();
 
   // CL047: 标题点击 → 回知识库根页（复制路径迁到 ⧉ 按钮）
   document.querySelector('.kw-sidebar-header .sidebar-title').addEventListener('click', function() {
@@ -757,9 +836,11 @@ pre code { background: none; padding: 0; }
     if (item.url) { body.style.display = 'none'; frame.style.display = 'block';
       // CL018: 条目级宽度声明 width=narrow|medium|wide|xwide（缺省 medium；url 含 overview 时默认 wide）
       // CL048: 白名单与 layout-doc 的 body.width-* 保持同集（上游新增档位必须同步扩这里，否则条目 width 被静默忽略）
-      var _rxW = ['narrow', 'medium', 'wide', 'xwide'].indexOf(item.width) !== -1 ? item.width
-               : (item.url.indexOf('overview') !== -1 ? 'wide' : '');
-      frame.src = item.url + (item.url.indexOf('?') !== -1 ? '&' : '?') + (_rxW ? 'width=' + _rxW + '&' : '') + 'sidebar=0&toolbar=0&t=' + Date.now(); }
+      // CL071: iframe 参数由 kwCfg 提供（sidebar / toolbar / width 均可配，见 _kwFrameSrc）
+      frame.src = _kwFrameSrc(item);
+      window._kwReloadFrame = (function(it, f) {
+        return function() { f.src = _kwFrameSrc(it); };
+      })(item, frame); }
     else if (item.desc) { frame.style.display = 'none'; body.style.display = 'block'; body.innerHTML = '<div style="color:#e0e0e0;line-height:1.8;font-size:0.88rem;">' + item.desc.replace(/\n/g,'<br>') + '</div>'; }
     else { frame.style.display = 'none'; body.style.display = 'block'; body.innerHTML = '<div style="color:#6b7280;text-align:center;padding:40px;">请配置 desc 内容</div>'; }
     syncUrl();

@@ -2,7 +2,7 @@
 <!-- hm-docs-src-sha256: cdf6e9d2939be37930c68f9f96edc12051ee4af604c6c24b18cd129a6485a4a8 -->
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.15+tpl79925cdd">
+<meta name="generator" content="html-gen v3.16+tpl149e036c">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>http-server.cli · 项目说明（README）</title>
@@ -363,6 +363,15 @@ body.width-xwide .doc-body { max-width: min(100%, 1600px); }
 pre:hover .copy-btn { opacity: 1; }
 .copy-btn:hover { background: rgba(79,70,229,0.2); color: var(--cobalt-400); border-color: var(--cobalt-600); }
 .doc-body blockquote { border-left: 3px solid var(--cobalt-600); margin: 0.1rem 0; padding: 2px 16px; background: rgba(79,70,229,0.06); color: #b0b0c0; }
+/* CL069: 引用块每行一个 .bq-line（一个 blockquote 容纳连续引用行） */
+.doc-body blockquote .bq-line + .bq-line { margin-top: 2px; }
+/* CL070: 顶部引用折叠 — >4 行折叠为前 3 行 + 「…点击查看完整引用」；单行溢出省略可点开 */
+.doc-body blockquote.doc-quote-collapsed .bq-line:nth-child(n+4) { display: none; }
+.doc-body blockquote .bq-more { display: none; cursor: pointer; color: var(--cobalt-400, #8b8bf0); font-size: 0.8rem; margin-top: 2px; }
+.doc-body blockquote.doc-quote-collapsed .bq-more { display: block; }
+.doc-body blockquote.doc-quote-one .bq-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-body blockquote.doc-quote-one.clampable .bq-line { cursor: pointer; }
+.doc-body blockquote.doc-quote-one.expanded .bq-line { white-space: normal; overflow: visible; }
 .doc-body hr { border: none; border-top: 1px solid #2a2a3e; margin: 0.5rem 0; }
 .doc-body img { max-width: 100%; border-radius: var(--radius-md); margin: 1rem 0; }
 .doc-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #2a2a3e; font-size: 0.75rem; color: #6b7280; }
@@ -520,11 +529,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <p>  &lt;span&gt; · &lt;/span&gt;</p>
 <p>  &lt;a href="https://pypi.org/project/http-server-cli"&gt;&lt;img src="https://pypi.org/static/images/favicon.35549fe8.ico" width="16" height="16" alt="PyPI"&gt; PyPI&lt;/a&gt;</p>
 <p>&lt;/p&gt;</p>
-<blockquote>Forget ports. Just preview.</blockquote>
-<p>&gt;</p>
-<blockquote>Based on <code>python3 -m http.server</code>, zero external dependencies. Just <code>hs -o</code> to preview your project.</blockquote>
-<p>&gt;</p>
-<blockquote>hs is an independent tool — unrelated to the npm package "http-server".</blockquote>
+<blockquote><div class="bq-line">Forget ports. Just preview.</div><div class="bq-line">Based on <code>python3 -m http.server</code>, zero external dependencies. Just <code>hs -o</code> to preview your project.</div><div class="bq-line">hs is an independent tool — unrelated to the npm package "http-server".</div></blockquote>
 <ul>
 <li>[x] <strong>Zero External Dependencies</strong> — Python 3.9+, macOS/Linux/Windows (<code>pip install http-server-cli</code>)</li>
 </ul>
@@ -567,7 +572,7 @@ hs mcp stop|status|restart</code></pre>
     args: ["mcp", "--transport", "stdio"]
     transport: stdio</code></pre>
 <p>Paste it into the AI tool's MCP config, restart, and the agent can list servers, read bookmarks/history, search running services, and manage them.</p>
-<blockquote>AI agents should start with <code>hs prompt hs-cli</code> — zero-dependency usage docs, no guessing flags.</blockquote>
+<blockquote><div class="bq-line">AI agents should start with <code>hs prompt hs-cli</code> — zero-dependency usage docs, no guessing flags.</div></blockquote>
 <h2 id="installation">Installation</h2>
 <pre><code class="language-bash">pip install http-server-cli
 # or: pip install --upgrade http-server-cli</code></pre>
@@ -778,11 +783,7 @@ hs web add panel --cmd 'dk server start --daemon --open' --domain   # inject con
 # --domain 无值 flag（写 `--domain ＜值＞` → 未识别参数）；域名由 hs set domain 决定
 # --domain 仅当 cmd 自身支持 --domain（dk/daily-checker）；hs 型 cmd domain 由 config.json 统一决定
 # hs 型 cmd + --domain → fail-closed (exit 2)，--force-domain 逃生</code></pre>
-<blockquote><code>services.json</code> (independent of bookmarks): bookmark maps a name to a static directory; <code>hs web</code> maps a name to any command.</blockquote>
-<blockquote>Exit codes (CL005): <code>hs web</code> usage errors (missing <code>--cmd</code>, name conflict, illegal url/open, nothing to update) → <code>2</code>; runtime failures (unknown name, corrupted store, command exited non-zero) → <code>1</code>; success and "already running" → <code>0</code>.</blockquote>
-<blockquote>Exit codes (CL005 follow-up): <code>hs set</code> / <code>hs search</code> usage errors → <code>2</code>; <code>hs dashboard</code> / <code>hs mcp</code> <code>stop</code>・<code>restart</code> while not running → <code>1</code> (<code>status</code> stays <code>0</code>); <code>--json</code> always prints a parseable failure envelope first.</blockquote>
-<blockquote>Startup lock (CL005): concurrent starts for the same directory are serialized by a per-directory lock (<code>~/.http-server.cli/locks/</code>). A second call returns the running URL idempotently (exit 0), or fails closed with the holder PID while another instance is still starting. Lock constants are tunable via <code>HS_LOCK_TTL</code> / <code>HS_LOCK_WAIT</code> / <code>HS_LOCK_POLL</code> / <code>HS_LOCK_WRITE_GRACE</code> (invalid values fall back to defaults). Error/warning output goes to <strong>stderr</strong> (stdout carries only the main product: URL / listing / JSON envelope).</blockquote>
-<blockquote>Promotion: <code>hs prompt hs-web</code> — cross-project web service registration guide for other modules (daily-checker / llm-radar / html-gen / jaden.tech).</blockquote>
+<blockquote><div class="bq-line"><code>services.json</code> (independent of bookmarks): bookmark maps a name to a static directory; <code>hs web</code> maps a name to any command.</div><div class="bq-line">Exit codes (CL005): <code>hs web</code> usage errors (missing <code>--cmd</code>, name conflict, illegal url/open, nothing to update) → <code>2</code>; runtime failures (unknown name, corrupted store, command exited non-zero) → <code>1</code>; success and "already running" → <code>0</code>.</div><div class="bq-line">Exit codes (CL005 follow-up): <code>hs set</code> / <code>hs search</code> usage errors → <code>2</code>; <code>hs dashboard</code> / <code>hs mcp</code> <code>stop</code>・<code>restart</code> while not running → <code>1</code> (<code>status</code> stays <code>0</code>); <code>--json</code> always prints a parseable failure envelope first.</div><div class="bq-line">Startup lock (CL005): concurrent starts for the same directory are serialized by a per-directory lock (<code>~/.http-server.cli/locks/</code>). A second call returns the running URL idempotently (exit 0), or fails closed with the holder PID while another instance is still starting. Lock constants are tunable via <code>HS_LOCK_TTL</code> / <code>HS_LOCK_WAIT</code> / <code>HS_LOCK_POLL</code> / <code>HS_LOCK_WRITE_GRACE</code> (invalid values fall back to defaults). Error/warning output goes to <strong>stderr</strong> (stdout carries only the main product: URL / listing / JSON envelope).</div><div class="bq-line">Promotion: <code>hs prompt hs-web</code> — cross-project web service registration guide for other modules (daily-checker / llm-radar / html-gen / jaden.tech).</div></blockquote>
 <h3 id="dashboard">Dashboard</h3>
 <table><thead><tr>
 <th>Command</th>
@@ -800,7 +801,7 @@ hs web add panel --cmd 'dk server start --daemon --open' --domain   # inject con
 <td>Subcommands</td>
 </tr>
 </tbody></table>
-<blockquote>Managed services (dashboard, MCP SSE) are tracked in <code>registry-managed.json</code>; <code>hs kill-all</code> does NOT stop them.</blockquote>
+<blockquote><div class="bq-line">Managed services (dashboard, MCP SSE) are tracked in <code>registry-managed.json</code>; <code>hs kill-all</code> does NOT stop them.</div></blockquote>
 <h3 id="mcp-ai-agent">MCP (AI Agent)</h3>
 <table><thead><tr>
 <th>Command</th>
@@ -983,6 +984,38 @@ python3 -m pytest tests/</code></pre>
   const toc  = document.getElementById('toc');
   const headings = body.querySelectorAll('h2, h3');
   const tocItems = [];
+
+  /* ═══════ CL070: 顶部引用折叠 ═══════
+     >4 行 → 只显前 3 行 + 第 4 行「…点击查看完整引用」可点开；
+     单行引用溢出 → 单行省略 + 点击切换展开/收起。 */
+  (function initTopQuote() {
+    var q = body && body.firstElementChild;
+    if (!q || q.tagName !== 'BLOCKQUOTE' || q.classList.contains('callout')) return;
+    var lines = q.querySelectorAll('.bq-line');
+    if (!lines.length) return;
+    if (lines.length > 4) {
+      q.classList.add('doc-quote-collapsed');
+      var more = document.createElement('div');
+      more.className = 'bq-more';
+      more.setAttribute('role', 'button');
+      more.setAttribute('tabindex', '0');
+      more.textContent = '…点击查看完整引用';
+      var expand = function() { q.classList.remove('doc-quote-collapsed'); };
+      more.addEventListener('click', expand);
+      more.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') expand(); });
+      q.appendChild(more);
+    } else if (lines.length === 1) {
+      var ln = lines[0];
+      q.classList.add('doc-quote-one');   // 先上 nowrap 再量，否则换行态量不出溢出
+      if (ln.scrollWidth > ln.clientWidth + 1) {
+        q.classList.add('clampable');
+        ln.title = '点击展开完整引用';
+        ln.addEventListener('click', function() { q.classList.toggle('expanded'); });
+      } else {
+        q.classList.remove('doc-quote-one');
+      }
+    }
+  })();
 
   /* ═══════ i18n & Theme ═══════ */
   var _lang = localStorage.getItem('html-gen:doc_lang');
