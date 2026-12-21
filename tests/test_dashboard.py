@@ -831,12 +831,27 @@ class TestCl022TitleAndToolbar:
         assert _dashboard_title().count('·') == 1
 
     def test_render_html_substitutes_placeholder(self):
+        """CL023：<title> 三段不变，h1 只显示简名 HS Dashboard（无版本/日期）"""
         from http_server_cli.dashboard import _render_html
         for lang in ('zh', 'en'):
             html = _render_html(lang)
             assert '{{TITLE}}' not in html
             assert '<title>HS Dashboard · v' in html
-            assert 'HS Dashboard · v' in html.split('</title>')[1]
+            h1 = html.split('<h1>')[1].split('</h1>')[0]
+            assert 'HS Dashboard' in h1
+            assert '·' not in h1 and 'v1.' not in h1
+
+    def test_modal_enter_submits_primary(self):
+        """CL023：弹框内 INPUT 上回车 = 点主按钮（保存）；输入法组词态与 SELECT 不触发"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert "document.addEventListener('keydown'" in html
+            assert "e.key !== 'Enter'" in html
+            assert 'e.isComposing || e.keyCode === 229' in html
+            assert "t.tagName !== 'INPUT'" in html
+            assert "button.btn-primary" in html
+            assert 'modal-overlay' in html.split("document.addEventListener('keydown'")[1][:200]
 
     def test_toolbar_buttons_switch_with_tab(self):
         """工具栏：Instances → Refresh + Kill All；Webs → Refresh + Add（Add 从 panel-webs 挪到工具栏）"""
