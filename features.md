@@ -117,11 +117,16 @@
 1. 图形化管理面板 — 端口 8180，`hs dashboard -o` 打开 ✅ — `documents/hs-dashboard-design-v2.0-20260629.md`
 2. `hs dashboard [stop|status|restart] [--json]` — 管理仪表盘 ✅
 3. 中英文语言切换 — 🇨🇳 `/?lang=zh` ↔ 🇺🇸 `/en`，右上角悬浮 pill ✅
-4. 工具栏 — 60s 倒计时自动刷新 / 刷新按钮 / Kill All 一键关闭 ✅
+4. 工具栏 — 60s 倒计时自动刷新 / 刷新按钮 / 按页签切换按钮（Instances: 刷新+全部关闭；Webs: 刷新+新增）✅
 5. 双页签 — `Instances(N)`（运行实例）/ `Webs(N)`（`hs web` 注册表增删改查）✅ — `documents/http-server-cl020-dashboard-tabs-design-v1.0.md`
 5a. Instances 表 7 列 — Info（`Index:` / `Folder:` 两行，点击弹框看该实例 JSON）| Port（`{port} ↗📋`）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（`MM/DD HH:MM:SS`）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅
 5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 `hs web` 注册 ✅
 5c. `hs dashboard --url [--json]` — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅
+5d. 标题三段 `HS Dashboard · v{major.minor} · {YYYYMMDD}`（版本 `__version__` + 日期 `__release_date__`，服务端替换 `{{TITLE}}`）✅
+5e. 页签记忆 — URL hash `#instances` / `#webs`（刷新保留、可书签；语言切换链接带同一 hash）✅
+5f. Web 表 5 列 `Name / CMD / Port / Open / Action` — Port `{port} ↗📋`（链到 `s.url`，空则 `http://127.0.0.1:{port}`）；Name 点击弹框看该注册 JSON（`hs web show <名> --json` 同键集）；编辑可改 name ✅ — `documents/http-server-cl022-dashboard-ux-design-v1.0.md`
+5g. `hs web update <name> --rename <new>` — 改名与其它字段同一次落盘（保留 created_at；重名/非法 exit 2；API `new_name` 冲突 409）✅
+5h. registry 请求期新鲜读取 — `/api/status|ping|log|kill|kill-all|restart` 每请求新建 Registry/ServerManager（修 dashboard 启动后新注册实例恒 🔴 无响应 + Close 404 的缺陷）✅
 6. 健康检查探活 — `/api/ping/<port>` 驱动 Status 四态（健康列已并入 Status）✅
 7. 搜索过滤框 — 实例 >10 时自动显示，实时按端口/路径关键字过滤 ✅
 8. 状态弹框 — 端口/路径/PID/内存/启动时间/日志路径/最近访问 + 最近 50 行日志 ✅

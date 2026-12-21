@@ -12,6 +12,13 @@ _（待发版：随手追加，不冻结。发版时把本节条目剪到新版�
   - **Status 四态**（🟢 运行中 / 🟡 异常响应 / 🔴 无响应 / ⚫ 已停止）取代原来「健康 + 状态」两列；Last Access 显示成 `12/20 18:17:14`。
   - 新增 **`hs dashboard --url [--json]`**：面板没起就自动拉起（实测 182ms 就绪）并输出地址，tool-nav 的「指令型菜单项」因此可以直接挂一条 `HS Dashboard`（命令 `hs dashboard --url --json`，无需 `-o`）。原有 `hs dashboard --json`（查服务列表）语义不变。
   - 后端新增 `/api/web/list|add|update|remove`；`/api/status/<port>` 补 `url` / `last_access_display`（只加键，不删旧键）。
+- **`hs dashboard` 面板用起来更顺手，且不再把新起的实例显示成「无响应」**（HTTP-SERVER-CL022）—
+  - **修了一个会让人以为服务挂了的缺陷**：面板一直用自己启动那一刻的服务登记快照，启动之后新起的服务在它眼里「查不到」⇒ 列表里显示 🔴 无响应，点「关闭」也只拿到「未注册」而关不掉（且旧快照落盘时可能抹掉新登记）。现在每个请求都读最新登记：新起的实例状态正常、关闭立刻生效。
+  - **标题**：页面标题为 `HS Dashboard · v1.7 · 20261213`（版本与发布日期跟着发版走，不用手改）。
+  - **按页签换按钮**：Instances 页显示「刷新 / 全部关闭」，Webs 页显示「刷新 / 新增」；Webs 页只剩表格。
+  - **记住上次看的页签**：刷新浏览器仍停在原页签（地址带 `#webs` / `#instances`，可书签可分享，语言切换也保持）。
+  - **Web 注册表更好用**：列收成 `Name / CMD / Port / Open / Action`，Port 一格能点开、能复制链接；点 Name 直接看这条注册的 JSON（等于 `hs web show <名> --json`）；编辑时可以直接改名字。
+  - **`hs web update <旧名> --rename <新名>`**：改名与其它字段同一次落盘，保留创建时间；重名或非法名报错（exit 2）。
 - **历史记录能看出「当时是哪条指令起的」**（HTTP-SERVER-CL021）— 之前 `hs history` 只有「哪个目录 / 哪个端口 / 什么时候」，要分析「用哪些启动指令起过本地 web 服务」得去翻 `~/.zsh_history`（面板 / cron / MCP 里起的还看不到）。现在每条新记录多一个 `cmd` 字段：
   - CLI 启动写归一化命令串：`hs start <绝对路径> -i <index> -p <端口> [-d] [-o] [-f] [--inject-svc-state]`（只含启动语义参数，不含 `--json` / `--url` / `--tail-grace`）；
   - `hs web <名>` 起的记成 `hs web <名>`（来源经 `HS_HISTORY_CMD` 传入，子进程 `hs start` 沿用）；MCP 起的记成 `mcp:hs_start`；dashboard 面板点「重启」记成 `dashboard:restart`；
