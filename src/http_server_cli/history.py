@@ -9,6 +9,17 @@ from typing import Any, Optional
 from http_server_cli.utils import HISTORY_PATH, read_json, write_json, timestamp
 
 
+def normalize_record(record: dict) -> dict:
+    """读取面归一（CL021）：旧记录无 `cmd` 键时补空串，不改写磁盘。
+
+    返回浅拷贝，调用方修改不影响 store 内部 `_data`。
+    """
+    rec = dict(record)
+    if not rec.get('cmd'):
+        rec['cmd'] = ''
+    return rec
+
+
 class HistoryStore:
     """HTTP 实例历史记录，以项目路径为键。"""
 
@@ -19,13 +30,18 @@ class HistoryStore:
             self._data = {'records': self._data.get('records', [])}
 
     def records(self) -> list:
-        """返回所有历史记录列表"""
-        return self._data.get('records', [])
+        """返回所有历史记录列表（CL021：逐条归一，旧记录补 `cmd: ''`）"""
+        return [normalize_record(r) for r in self._data.get('records', [])]
 
     def add(self, port: int, path: str, started_at: str, domain: str = 'localhost',
             daemon: bool = False, foreground: bool = False,
-            bookmark: Optional[str] = None) -> None:
-        """添加一条历史记录（服务关闭时更新 ended_at 和 memory）"""
+            bookmark: Optional[str] = None, cmd: str = '') -> None:
+        """添加一条历史记录（服务关闭时更新 ended_at 和 memory）
+
+        `cmd`（CL021）：启动该实例的归一化命令行 / 来源（如
+        `hs start /path -i index.html -p 8080`、`hs web <名>`、`dashboard:restart`）。
+        缺省空串；旧记录无此键，读取面由 `normalize_record` 补 `''`。
+        """
         from http_server_cli.utils import get_process_stats
         # 先查一下是否已有同 port+path 的未结束记录
         existing = None
@@ -49,6 +65,7 @@ class HistoryStore:
                 'memory_mb': 0,
                 'domain': domain,
                 'bookmark': bookmark,
+                'cmd': cmd or '',
             })
         self.save()
 

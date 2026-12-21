@@ -326,6 +326,28 @@ def _register(func):
     _COMMANDS[func.__name__.replace('_cmd_', '')] = func
     return func
 
+def _history_cmd_string(path, index_page, parsed) -> str:
+    """归一化启动命令行（CL021）：人类一眼能看出「是哪条指令起的」。
+
+    只含启动语义参数，不含 `--json` / `--url` / `--tail-grace` 这类输出 / 壳层开关。
+    """
+    import shlex
+    parts = ['hs', 'start', shlex.quote(os.path.abspath(path or '.'))]
+    if index_page:
+        parts += ['-i', shlex.quote(str(index_page))]
+    if parsed.port is not None:
+        parts += ['-p', str(parsed.port)]
+    if parsed.daemon:
+        parts.append('-d')
+    if parsed.foreground:
+        parts.append('-f')
+    if parsed.open:
+        parts.append('-o')
+    if parsed.inject_svc_state:
+        parts.append('--inject-svc-state')
+    return ' '.join(parts)
+
+
 @_register
 def _cmd_start(manager, args):
     import os
@@ -376,6 +398,9 @@ def _cmd_start(manager, args):
             existing = [f for f in all_html if os.path.exists(f)]
             if existing:
                 path = max(existing, key=os.path.getmtime)
+    # CL021：history 记的启动命令 —— 上层来源（hs web / mcp）经 env 传入，否则按本次参数归一
+    history_cmd = (os.environ.get('HS_HISTORY_CMD') or '').strip() \
+        or _history_cmd_string(path, index_page, parsed)
     try:
         result = manager.start(
             path=path,
@@ -388,6 +413,7 @@ def _cmd_start(manager, args):
             port=parsed.port,
             inject_svc_state=parsed.inject_svc_state,
             tail_grace=parsed.tail_grace,
+            cmd=history_cmd,
         )
     except UsageError:
         sys.exit(2)  # 端口越界等用法错误（D4 / D9e）
@@ -657,6 +683,8 @@ def _cmd_history(manager, args):
         mem = r.get('memory_mb', 0)
         print(f'  {port}:{path}')
         print(f'    Start: {started}  End: {ended}  Memory: {mem} MB')
+        if r.get('cmd'):
+            print(f'    Cmd: {r["cmd"]}')
         print()
 
 @_register
@@ -2242,7 +2270,7 @@ def _web_run(args):
     # D9b：固定顺序 domain 先、port 后
     if svc.get('use_port') and svc.get('port') is not None:
         cmd_line = f"{cmd_line} --port {svc['port']}"
-    result = subprocess.run(cmd_line, shell=True)
+    result = subprocess.run(cmd_line, shell=True, env={**os.environ, 'HS_HISTORY_CMD': f'hs web {parsed.name}'})
 
     # 启动后确认 + open（url/both 策略）
     if url and open_mode in ('url', 'both'):

@@ -203,7 +203,8 @@ class ServerManager:
               daemon: bool = False, foreground: bool = False, json: bool = False,
               url_only: bool = False, index_page: Optional[str] = None,
               port: Optional[int] = None, inject_svc_state: bool = False,
-              tail: bool = True, tail_grace: Optional[float] = None) -> Optional[bool]:
+              tail: bool = True, tail_grace: Optional[float] = None,
+              cmd: str = '') -> Optional[bool]:
         """
         启动 HTTP 服务。
 
@@ -212,6 +213,9 @@ class ServerManager:
 
         `tail_grace`：外壳自愈容忍秒数（CL019；0 = 异常条件一出现即退出，
         默认 `logtail.DEFAULT_GRACE`）。
+
+        `cmd`（CL021）：启动来源命令行（写入 history 记录的 `cmd` 字段，缺省空串）。
+        CLI 侧传归一化的 `hs start …`；非 CLI 调用方（dashboard 重启等）传来源串。
 
         返回值契约（D14）：True = 成功（含幂等命中 / JSON / URL / daemon 各模式）；
                             False = 运行期失败（CLI 层据此 exit 1）；端口越界抛 UsageError（CLI 层 exit 2）。
@@ -249,7 +253,8 @@ class ServerManager:
                                           foreground, json, url_only, port,
                                           idempotent_only=True,
                                           inject_svc_state=inject_svc_state,
-                                          tail=tail, tail_grace=tail_grace)
+                                          tail=tail, tail_grace=tail_grace,
+                                          cmd=cmd)
             else:
                 # 超时/重试仍被占：先做 `-p` 纯语法校验（用法错误优先于「正在启动」，F-1③）
                 if port is not None and (port < 1024 or port > 65535):
@@ -268,7 +273,8 @@ class ServerManager:
             return self._start_locked(abs_path, index_page, open_browser, daemon,
                                       foreground, json, url_only, port,
                                       inject_svc_state=inject_svc_state,
-                                      tail=tail, tail_grace=tail_grace)
+                                      tail=tail, tail_grace=tail_grace,
+                                      cmd=cmd)
         finally:
             release_start_lock(lockfile)
 
@@ -342,7 +348,8 @@ class ServerManager:
     def _start_locked(self, abs_path: str, index_page, open_browser: bool, daemon: bool,
                       foreground: bool, json: bool, url_only: bool, port,
                       idempotent_only: bool = False, inject_svc_state: bool = False,
-                      tail: bool = True, tail_grace: Optional[float] = None):
+                      tail: bool = True, tail_grace: Optional[float] = None,
+                      cmd: str = ''):
         """临界区主体（CL005 D3.5）：持锁执行 —— 幂等判定 / -p 校验 / 启动 / 登记 / 信息块 /
         daemon tail / foreground 长阻塞；`finally` 由 `start()` 负责释放锁。
 
@@ -598,7 +605,8 @@ class ServerManager:
             # ── 写入历史记录 ──
             history = HistoryStore()
             history.add(port=port, path=abs_path, started_at=started_at,
-                        domain=domain, daemon=daemon, foreground=foreground)
+                        domain=domain, daemon=daemon, foreground=foreground,
+                        cmd=cmd)
         except Exception as e:
             _terminate_runner(proc.pid)
             if url_only:

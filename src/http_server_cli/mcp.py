@@ -228,10 +228,14 @@ def _execute_hs(args: list[str], timeout: int = 30) -> dict:
         RuntimeError: 执行失败或输出非 JSON
     """
     cmd = [sys.executable, _get_hs_module()] + args + ['--json']
+    env = dict(os.environ)
+    # CL021：标记来源 —— 子进程 `hs start` 的 history 记录写成 mcp 来源，与手敲命令区分
+    if args[:1] == ['start']:
+        env['HS_HISTORY_CMD'] = 'mcp:hs_start'
     try:
         result = subprocess.run(
             cmd, capture_output=True, text=True, timeout=timeout,
-            encoding='utf-8', errors='replace',
+            encoding='utf-8', errors='replace', env=env,
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError(f'命令超时 ({timeout}s): {" ".join(cmd)}')
