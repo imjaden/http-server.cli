@@ -12,6 +12,12 @@ _（待发版：随手追加，不冻结。发版时把本节条目剪到新版�
   - **Status 四态**（🟢 运行中 / 🟡 异常响应 / 🔴 无响应 / ⚫ 已停止）取代原来「健康 + 状态」两列；Last Access 显示成 `12/20 18:17:14`。
   - 新增 **`hs dashboard --url [--json]`**：面板没起就自动拉起（实测 182ms 就绪）并输出地址，tool-nav 的「指令型菜单项」因此可以直接挂一条 `HS Dashboard`（命令 `hs dashboard --url --json`，无需 `-o`）。原有 `hs dashboard --json`（查服务列表）语义不变。
   - 后端新增 `/api/web/list|add|update|remove`；`/api/status/<port>` 补 `url` / `last_access_display`（只加键，不删旧键）。
+- **历史记录能看出「当时是哪条指令起的」**（HTTP-SERVER-CL021）— 之前 `hs history` 只有「哪个目录 / 哪个端口 / 什么时候」，要分析「用哪些启动指令起过本地 web 服务」得去翻 `~/.zsh_history`（面板 / cron / MCP 里起的还看不到）。现在每条新记录多一个 `cmd` 字段：
+  - CLI 启动写归一化命令串：`hs start <绝对路径> -i <index> -p <端口> [-d] [-o] [-f] [--inject-svc-state]`（只含启动语义参数，不含 `--json` / `--url` / `--tail-grace`）；
+  - `hs web <名>` 起的记成 `hs web <名>`（来源经 `HS_HISTORY_CMD` 传入，子进程 `hs start` 沿用）；MCP 起的记成 `mcp:hs_start`；dashboard 面板点「重启」记成 `dashboard:restart`；
+  - `hs history` 人读输出多一行 `Cmd:`（仅该记录有 cmd 时），`--json` 每条记录多 `cmd` 键（只增键，既有键与形状不变）；
+  - 旧记录（盘上无 `cmd` 键）读取时补空串 `""`、不报错，不迁移也不改写旧文件。
+  - 顺带修了测试隔离：`tests/conftest.py` 补打 `history.HISTORY_PATH`（`from utils import HISTORY_PATH` 按值绑定，之前 history 用例会读写真实 `~/.http-server.cli/history.json`）。
 
 ## 1.7.3 (2026-12-13)
 

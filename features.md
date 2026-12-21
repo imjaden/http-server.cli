@@ -17,7 +17,7 @@
 5. `hs status <port|path> [--json]` — 查询单服务状态 ✅
 6. `hs kill <port|path|name> [--json]` — 关闭服务 ✅
 7. `hs kill-all [--json]` — 一键关闭所有 ✅
-8. `hs history [--json]` — 历史启动记录 ✅
+8. `hs history [--json]` — 历史启动记录（含 `cmd` 启动命令行 / 来源；旧记录读取补空串）✅ — HTTP-SERVER-CL021
 9. `hs search <keyword> [--json]` — 模糊搜索实例 ✅
 10. `hs version [--json]` — 版本号 ✅
 11. `hs help` — 帮助信息 ✅
@@ -105,7 +105,7 @@
 ## 数据持久化
 
 1. `registry.json` — 运行中服务注册（port/path/pid/domain/daemon/started_at/last_access_at/index_page/inject_svc_state）✅
-2. `history.json` — 历史记录（started_at/ended_at/memory_mb）✅
+2. `history.json` — 历史记录（started_at/ended_at/memory_mb/cmd）✅
 3. `config.json` — 默认配置（port/domain）✅
 4. `bookmarks.json` — 书签持久化 ✅
 5. `services.json` — Web 服务注册持久化（name/cmd/url/open/created_at）✅
@@ -154,7 +154,7 @@
 
 ## 测试
 
-1. 23 个测试模块，800 个测试用例（800 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
+1. 24 个测试模块，811 个测试用例（811 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
 2. `conftest.py` — autouse 数据隔离 + monkeypatch 路径注入 ✅
 3. 集成测试模式 — mock `_COMMANDS` / `ensure_storage`，set `sys.argv`，catch `SystemExit` ✅
 
