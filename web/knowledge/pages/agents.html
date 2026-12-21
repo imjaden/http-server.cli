@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<!-- hm-docs-src-sha256: 6321dfd9040d5010e885b9f387f5a9c432e6e7358a563eca964f20ce11951b68 -->
+<!-- hm-docs-src-sha256: 8dcdd5ed568c70ced5647fc9ea7e9952138bca7beac27b51fa190c7b7445d0b8 -->
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.16+tpl149e036c">
+<meta name="generator" content="html-gen v3.17+tpl149e036c">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AGENTS.md · 协作边界与仓库约定</title>
@@ -521,7 +521,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <h2 id="always-do">Always Do</h2>
 <ul>
 <li>提交一律 path-scoped，禁 <code>git add -A</code>：<code>git add ＜path＞ &amp;&amp; git commit -q -m "＜type＞@＜scope＞: ＜subject＞" --only -- ＜path＞</code>；subject 形如 <code>fix@cli:</code> / <code>test@verify:</code> / <code>docs@release:</code> / <code>audit@review:</code>，闭环笔尾追 <code>(HTTP-SERVER-CLNNN)</code>。</li>
-<li>改完跑全量测试：<code>.venv/bin/python -m pytest tests/ -q</code>，期望 <code>811 passed</code>（<code>--collect-only</code> 同数；数字变动同批改本行）。</li>
+<li>改完跑全量测试：<code>.venv/bin/python -m pytest tests/ -q</code>，期望 <code>833 passed</code>（<code>--collect-only</code> 同数；数字变动同批改本行）。</li>
 <li>动 web / registry / 端口面必跑对应 harness，以 EXIT 0 为验收：<code>python3 scripts/port-flag-verify.py</code>、<code>scripts/port-residual-verify.py</code>、<code>scripts/cl0NN-verify.py</code>。</li>
 <li>harness 一律 <code>HS_DATA_DIR</code> 沙箱，禁读写真实 <code>~/.http-server.cli</code>。</li>
 <li>版本号四处同步再发布：<code>CHANGELOG.md</code> / <code>features.md</code> / <code>http-server.cli.spec.yaml</code> / <code>documents/<em>-design-v</em>.md</code>。</li>

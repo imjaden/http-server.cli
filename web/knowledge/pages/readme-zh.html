@@ -2,7 +2,7 @@
 <!-- hm-docs-src-sha256: de150f114fc6298a2edad1b977b25eeadd37edc322b7d64ab3601757e2e8b7c9 -->
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.16+tpl149e036c">
+<meta name="generator" content="html-gen v3.17+tpl149e036c">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>http-server.cli · 中文说明（README.zh）</title>
@@ -517,23 +517,14 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
       <h1>http-server.cli · 中文说明（README.zh）</h1>
       <div class="meta">字数: 2,176 · 阅读约 8 分钟<span class="meta-path"> · 路径: <code>readme-zh.md</code></span></div>
     </div>
-    <div class="doc-body" id="docBody"><p>&lt;p align="center"&gt;</p>
-<p>  &lt;a href="README.zh.md"&gt;🇨🇳&lt;/a&gt; · &lt;a href="README.md"&gt;🇬🇧&lt;/a&gt;</p>
-<p>&lt;/p&gt;</p>
-<p>&lt;h1 align="center"&gt;</p>
-<p>  &lt;svg viewBox="0 0 16 16" width="28" height="28" style="vertical-align:middle;margin-right:6px;"&gt;&lt;circle cx="8" cy="8" r="7.5" fill="#e0e0e0"/&gt;&lt;text x="8" y="11.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="9" fill="#333"&gt;hs&lt;/text&gt;&lt;/svg&gt;</p>
-<p>  http-server</p>
-<p>&lt;/h1&gt;</p>
-<p>&lt;p align="center"&gt;</p>
-<p>  &lt;a href="https://github.com/imjaden/http-server.cli"&gt;&lt;img src="https://github.com/favicon.ico" width="16" height="16" alt="GitHub"&gt; GitHub&lt;/a&gt;</p>
-<p>  &lt;span&gt; · &lt;/span&gt;</p>
-<p>  &lt;a href="https://pypi.org/project/http-server-cli"&gt;&lt;img src="https://pypi.org/static/images/favicon.35549fe8.ico" width="16" height="16" alt="PyPI"&gt; PyPI&lt;/a&gt;</p>
-<p>&lt;/p&gt;</p>
+    <div class="doc-body" id="docBody"><p>&lt;p align="center"&gt; &lt;a href="README.zh.md"&gt;🇨🇳&lt;/a&gt; · &lt;a href="README.md"&gt;🇬🇧&lt;/a&gt; &lt;/p&gt;</p>
+<p>&lt;h1 align="center"&gt; &lt;svg viewBox="0 0 16 16" width="28" height="28" style="vertical-align:middle;margin-right:6px;"&gt;&lt;circle cx="8" cy="8" r="7.5" fill="#e0e0e0"/&gt;&lt;text x="8" y="11.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="9" fill="#333"&gt;hs&lt;/text&gt;&lt;/svg&gt; http-server &lt;/h1&gt;</p>
+<p>&lt;p align="center"&gt; &lt;a href="https://github.com/imjaden/http-server.cli"&gt;&lt;img src="https://github.com/favicon.ico" width="16" height="16" alt="GitHub"&gt; GitHub&lt;/a&gt; &lt;span&gt; · &lt;/span&gt; &lt;a href="https://pypi.org/project/http-server-cli"&gt;&lt;img src="https://pypi.org/static/images/favicon.35549fe8.ico" width="16" height="16" alt="PyPI"&gt; PyPI&lt;/a&gt; &lt;/p&gt;</p>
 <blockquote><div class="bq-line">忘记端口，只管预览 — Forget ports. Just preview.</div><div class="bq-line">基于 <code>python3 -m http.server</code>，零外部依赖。项目目录下 <code>hs -o</code> 一键预览。</div><div class="bq-line">hs 是独立工具，与 npm 的 http-server 包无关。</div></blockquote>
 <ul>
 <li>[x] <strong>零外部依赖</strong> — 仅需 Python 3.9+，macOS/Linux/Windows（<code>pip install http-server-cli</code>）</li>
 </ul>
-<p>  - Linux 目前由 CI 覆盖（Ubuntu + Python 3.12），未做真机验收；macOS 为本机验收环境。</p>
+<p>- Linux 目前由 CI 覆盖（Ubuntu + Python 3.12），未做真机验收；macOS 为本机验收环境。</p>
 <ul>
 <li>[x] <strong>自动端口 + 智能首页</strong> — 默认 8080，冲突自动递增；无 index.html 时自动打开最近修改的 html；支持 <code>-i</code> 指定（<code>hs -o</code>）</li>
 <li>[x] <strong>项目管理</strong> — 追踪路径↔端口映射、监控 CPU/内存、JSON 输出（<code>hs list</code>）</li>
@@ -670,8 +661,7 @@ hs kill-all                 # 一键全关</code></pre>
 <td>按端口或路径搜索</td>
 </tr>
 <tr>
-<td>`hs status ＜port</td>
-<td>path＞ [--json]`</td>
+<td><code>hs status ＜port|path＞ [--json]</code></td>
 <td>单个服务状态（CPU/内存/日志）</td>
 </tr>
 </tbody></table>
@@ -746,15 +736,11 @@ hs kill-all                 # 一键全关</code></pre>
 <th>说明</th>
 </tr></thead><tbody>
 <tr>
-<td>`hs web add ＜name＞ --cmd '＜cmd＞' [--url ＜url＞] [--open cmd\</td>
-<td>url\</td>
-<td>both\</td>
-<td>none] [--domain]`</td>
+<td><code>hs web add ＜name＞ --cmd '＜cmd＞' [--url ＜url＞] [--open cmd|url|both|none] [--domain]</code></td>
 <td>注册服务（open 默认 url）</td>
 </tr>
 <tr>
-<td>`hs web update ＜name＞ [--cmd] [--url] [--open] [--domain\</td>
-<td>--no-domain]`</td>
+<td><code>hs web update ＜name＞ [--cmd] [--url] [--open] [--domain|--no-domain]</code></td>
 <td>更新服务（<code>--url ''</code> / <code>--no-domain</code> 清除）</td>
 </tr>
 <tr>
@@ -794,10 +780,7 @@ hs web add panel --cmd 'dk server start --daemon --open' --domain   # 注入 con
 <td>Web 仪表盘（默认 8180）</td>
 </tr>
 <tr>
-<td>`hs dashboard stop\</td>
-<td>status\</td>
-<td>restart\</td>
-<td>help`</td>
+<td><code>hs dashboard stop|status|restart|help</code></td>
 <td>子命令</td>
 </tr>
 </tbody></table>
@@ -808,15 +791,11 @@ hs web add panel --cmd 'dk server start --daemon --open' --domain   # 注入 con
 <th>说明</th>
 </tr></thead><tbody>
 <tr>
-<td>`hs mcp [--transport stdio</td>
-<td>sse] [--port PORT]`</td>
+<td><code>hs mcp [--transport stdio|sse] [--port PORT]</code></td>
 <td>MCP Server</td>
 </tr>
 <tr>
-<td>`hs mcp stop</td>
-<td>status</td>
-<td>restart</td>
-<td>help`</td>
+<td><code>hs mcp stop|status|restart|help</code></td>
 <td>子命令</td>
 </tr>
 <tr>
@@ -842,8 +821,7 @@ hs web add panel --cmd 'dk server start --daemon --open' --domain   # 注入 con
 <td>显示配置</td>
 </tr>
 <tr>
-<td>`hs set port</td>
-<td>domain ＜value＞`</td>
+<td><code>hs set port|domain ＜value＞</code></td>
 <td>修改配置</td>
 </tr>
 <tr>

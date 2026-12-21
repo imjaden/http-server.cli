@@ -2,7 +2,7 @@
 <!-- hm-docs-src-sha256: 351c85eb7cc0f02c30764e0cf66ef546a7dedb843f14b7c103d091b3bdcd1745 -->
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.16+tpl149e036c">
+<meta name="generator" content="html-gen v3.17+tpl149e036c">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>外壳自愈设计</title>
@@ -518,11 +518,8 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
       <div class="meta">字数: 1,520 · 阅读约 5 分钟<span class="meta-path"> · 路径: <code>http-server-cl019-daemon-shell-selfheal-design.md</code></span></div>
     </div>
     <div class="doc-body" id="docBody"><h2 id="1-背景与现象">1. 背景与现象</h2>
-<p>来源：script-miner 缺陷转交件</p>
-<p><code>~/CodeSpace/script-miner/cache/forwarded/202612121702-from-script-miner-to-http-server-cli-hs-start-orphans.md</code></p>
-<p>（源条目 SCRIPT-MINER-CL496）。</p>
-<p>2026-12-11 18:55 script-miner 侧实测：一次验证（临时目录随后被删）之后，本机留下</p>
-<p><strong>3 个 <code>hs start</code> 外壳进程 + 8 条 <code>tail -f</code> 子进程</strong>，空转约 29 小时。证据摘要：</p>
+<p>来源：script-miner 缺陷转交件 <code>~/CodeSpace/script-miner/cache/forwarded/202612121702-from-script-miner-to-http-server-cli-hs-start-orphans.md</code> （源条目 SCRIPT-MINER-CL496）。</p>
+<p>2026-12-11 18:55 script-miner 侧实测：一次验证（临时目录随后被删）之后，本机留下 <strong>3 个 <code>hs start</code> 外壳进程 + 8 条 <code>tail -f</code> 子进程</strong>，空转约 29 小时。证据摘要：</p>
 <table><thead><tr>
 <th>PID</th>
 <th>命令</th>
@@ -548,8 +545,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <td>服务在跑，外壳永不退出</td>
 </tr>
 </tbody></table>
-<p>另有 5 条 <code>tail -f .../8097.log</code>，而 8097.log 已被删除、8097 无监听 ⇒ tail 孤儿。</p>
-<p>复跑命令（只读）：</p>
+<p>另有 5 条 <code>tail -f .../8097.log</code>，而 8097.log 已被删除、8097 无监听 ⇒ tail 孤儿。复跑命令（只读）：</p>
 <pre><code class="language-bash">ps -Ao pid,lstart,command | grep "hs start" | grep -v grep
 lsof -a -p ＜外壳pid＞ -i          # 空 ⇒ 外壳不监听
 pgrep -P ＜外壳pid＞               # 1 条 tail -f</code></pre>
@@ -584,29 +580,22 @@ pgrep -P ＜外壳pid＞               # 1 条 tail -f</code></pre>
 <h3 id="3-1-d1-启动就绪门-收口-r1">3.1 D1 启动就绪门（收口 R1）</h3>
 <ul>
 <li>位置：<code>Popen</code> 之后、<code>registry.add</code> 之前。</li>
-<li>判据：runner 在 <code>HTTPServer(...)</code> 构造成功后才打印 <code>Starting HTTP server on</code></li>
+<li>判据：runner 在 <code>HTTPServer(...)</code> 构造成功后才打印 <code>Starting HTTP server on</code> （<code>runner.py:44</code>）；就绪门最多等 <code>START_READY_GRACE</code>（默认 2.0s，每 0.05s 轮询）：</li>
 </ul>
-<p>  （<code>runner.py:44</code>）；就绪门最多等 <code>START_READY_GRACE</code>（默认 2.0s，每 0.05s 轮询）：</p>
-<p>  - 日志出现 marker ⇒ 就绪，继续原流程；</p>
-<p>  - 窗口内进程退出（<code>proc.poll()</code> 非 None）⇒ <strong>判定启动失败</strong>：<code>_terminate_runner</code> 收尾</p>
-<p>    （进程已死则为空操作）、按 url/json/默认三态报错（含日志末 3 行根因）、**不登记、</p>
-<p>    不进日志跟随**、返回 False ⇒ CLI exit 1；</p>
-<p>  - 窗口到期进程仍活 ⇒ 放行（慢机不误判）。</p>
+<p>- 日志出现 marker ⇒ 就绪，继续原流程；</p>
+<p>- 窗口内进程退出（<code>proc.poll()</code> 非 None）⇒ <strong>判定启动失败</strong>：<code>_terminate_runner</code> 收尾（进程已死则为空操作）、按 url/json/默认三态报错（含日志末 3 行根因）、<strong>不登记、不进日志跟随</strong>、返回 False ⇒ CLI exit 1；</p>
+<p>- 窗口到期进程仍活 ⇒ 放行（慢机不误判）。</p>
 <ul>
 <li><code>START_READY_GRACE ＜= 0</code> 时跳过确认（单测快径）。</li>
 </ul>
 <h3 id="3-2-d2-自有日志跟随-收口-r2-r3-的-tail-面">3.2 D2 自有日志跟随（收口 R2/R3 的 tail 面）</h3>
 <p>新增模块 <code>src/http_server_cli/logtail.py</code>（零外部依赖、<strong>零子进程</strong>）：</p>
 <ul>
-<li><code>_LogFollower</code>：二进制增量读取 + 增量 UTF-8 解码；<code>inode</code> 变化（轮转）或同名文件重建时</li>
-</ul>
-<p>  自动切到新文件，等价 <code>tail -F</code>；跟随从文件末尾开始（<code>tail</code> 语义）。</p>
-<ul>
+<li><code>_LogFollower</code>：二进制增量读取 + 增量 UTF-8 解码；<code>inode</code> 变化（轮转）或同名文件重建时自动切到新文件，等价 <code>tail -F</code>；跟随从文件末尾开始（<code>tail</code> 语义）。</li>
 <li>结构上不再有 tail 子进程 ⇒ <strong>不可能残留 tail 孤儿</strong>（R3 的一半由构造消灭）。</li>
 </ul>
 <h3 id="3-3-d3-看门狗-shellwatch-收口-r2-r4">3.3 D3 看门狗 `ShellWatch`（收口 R2/R4）</h3>
-<p>每 <code>HEALTH_POLL</code>（1.0s，实际每 <code>TAIL_POLL</code>=0.2s 轮询就评估）检查，异常条件持续满</p>
-<p><code>grace</code> 秒即返回原因：</p>
+<p>每 <code>HEALTH_POLL</code>（1.0s，实际每 <code>TAIL_POLL</code>=0.2s 轮询就评估）检查，异常条件持续满 <code>grace</code> 秒即返回原因：</p>
 <table><thead><tr>
 <th>条件</th>
 <th>判据</th>
@@ -650,8 +639,7 @@ pgrep -P ＜外壳pid＞               # 1 条 tail -f</code></pre>
 <td>停服 + 「Service closed」</td>
 </tr>
 </tbody></table>
-<p>grace 可配置：<code>hs start --tail-grace ＜SEC＞</code>（0–3600，默认 30；0 = 异常条件一出现即退出）。</p>
-<p>「同一条件必须连续满 grace」⇒ 日志轮转的瞬时缺口不会误杀外壳。</p>
+<p>grace 可配置：<code>hs start --tail-grace ＜SEC＞</code>（0–3600，默认 30；0 = 异常条件一出现即退出）。「同一条件必须连续满 grace」⇒ 日志轮转的瞬时缺口不会误杀外壳。</p>
 <h3 id="3-4-退出码矩阵">3.4 退出码矩阵</h3>
 <table><thead><tr>
 <th>场景</th>
@@ -687,10 +675,7 @@ pgrep -P ＜外壳pid＞               # 1 条 tail -f</code></pre>
 <h3 id="3-5-不动的面">3.5 不动的面</h3>
 <ul>
 <li><code>tail=False</code>（dashboard / MCP 调用方，CL012 OBS-013）语义与快路径不变。</li>
-<li>幂等命中、<code>-p</code> 校验顺序链、启动锁（CL005 D3）、registry / history 结构不变；</li>
-</ul>
-<p>  <code>Registry.remove</code> 只在「服务确实已死且 pid 与本条一致」时调用。</p>
-<ul>
+<li>幂等命中、<code>-p</code> 校验顺序链、启动锁（CL005 D3）、registry / history 结构不变； <code>Registry.remove</code> 只在「服务确实已死且 pid 与本条一致」时调用。</li>
 <li>不新增外部依赖；不新增配置项（grace 走 CLI flag，一次性生效）。</li>
 </ul>
 <h2 id="4-落点">4. 落点</h2>
@@ -724,18 +709,10 @@ pgrep -P ＜外壳pid＞               # 1 条 tail -f</code></pre>
 </tr>
 </tbody></table>
 <h2 id="5-判据-验收">5. 判据（验收）</h2>
-<p>A1 端口被真实占用（预检被绕过）⇒ <code>hs start -d -p ＜busy＞</code> rc=1，无 ✅、无登记、无残余 runner。</p>
-<p>A2 <code>hs start -d</code> 成功 ⇒ 外壳存活且<strong>无任何子进程</strong>（<code>pgrep -P ＜外壳pid＞</code> 为空）。</p>
-<p>A3 跟随中 <code>kill -9</code> runner ⇒ 外壳在 <code>--tail-grace</code> 内退出，rc=1，登记清理。</p>
-<p>A4 删除日志文件 ⇒ 外壳在 <code>--tail-grace</code> 内退出。</p>
-<p>A5 <code>kill ＜shell-pid＞</code>（SIGTERM）⇒ 外壳退出，服务仍在、无 tail 孤儿。</p>
-<p>A6 删除目标目录 ⇒ 外壳在 <code>--tail-grace</code> 内退出。</p>
-<p>A7 父会话结束（子 shell 立刻退出）⇒ 外壳退出，服务仍在。</p>
-<p>A8 <code>--tail-grace</code> 越界 ⇒ exit 2；<code>pytest</code> 全绿；<code>port-flag-verify.py</code> / <code>port-residual-verify.py</code> EXIT 0。</p>
+<p>A1 端口被真实占用（预检被绕过）⇒ <code>hs start -d -p ＜busy＞</code> rc=1，无 ✅、无登记、无残余 runner。 A2 <code>hs start -d</code> 成功 ⇒ 外壳存活且<strong>无任何子进程</strong>（<code>pgrep -P ＜外壳pid＞</code> 为空）。 A3 跟随中 <code>kill -9</code> runner ⇒ 外壳在 <code>--tail-grace</code> 内退出，rc=1，登记清理。 A4 删除日志文件 ⇒ 外壳在 <code>--tail-grace</code> 内退出。 A5 <code>kill ＜shell-pid＞</code>（SIGTERM）⇒ 外壳退出，服务仍在、无 tail 孤儿。 A6 删除目标目录 ⇒ 外壳在 <code>--tail-grace</code> 内退出。 A7 父会话结束（子 shell 立刻退出）⇒ 外壳退出，服务仍在。 A8 <code>--tail-grace</code> 越界 ⇒ exit 2；<code>pytest</code> 全绿；<code>port-flag-verify.py</code> / <code>port-residual-verify.py</code> EXIT 0。</p>
 <p>复跑：<code>python3 scripts/cl019-verify.py</code>（HS_DATA_DIR 沙箱，EXIT 0 = 通过）。</p>
 <h2 id="6-转交方复跑建议">6. 转交方复跑建议</h2>
-<p>script-miner 侧原复现动作（占端口 → <code>hs start -p 同一端口</code>；起会话后 <code>kill -9</code> 子服务）可直接复跑，</p>
-<p>判据从「外壳是否滞留」变为「外壳在 grace 内退出且 <code>pgrep -P ＜外壳pid＞</code> 为空」。</p></div>
+<p>script-miner 侧原复现动作（占端口 → <code>hs start -p 同一端口</code>；起会话后 <code>kill -9</code> 子服务）可直接复跑，判据从「外壳是否滞留」变为「外壳在 grace 内退出且 <code>pgrep -P ＜外壳pid＞</code> 为空」。</p></div>
   </div>
 </div>
 <script>

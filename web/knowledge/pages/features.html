@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<!-- hm-docs-src-sha256: cf4ef520a634f4f7b19405bdeeea672b9838e2b64aa65f5af216f035e5b58989 -->
+<!-- hm-docs-src-sha256: 21b51de04a770a735f6db9ebd4c33b9ba394e10b041057ed0ea20bf762d0b3da -->
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.16+tpl149e036c">
+<meta name="generator" content="html-gen v3.17+tpl149e036c">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>功能清单</title>
@@ -515,7 +515,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
   <div class="doc-main" id="docMain">
     <div class="doc-header">
       <h1>功能清单</h1>
-      <div class="meta">字数: 3,611 · 阅读约 12 分钟<span class="meta-path"> · 路径: <code>features.md</code></span></div>
+      <div class="meta">字数: 3,850 · 阅读约 13 分钟<span class="meta-path"> · 路径: <code>features.md</code></span></div>
     </div>
     <div class="doc-body" id="docBody"><blockquote><div class="bq-line">零依赖 Python HTTP 服务 CLI。一键启动本地静态文件服务，忘记端口。</div><div class="bq-line">文件命名: 固定为 <code>features.md</code>，小写，无版本号。</div><div class="bq-line">适用: 风格 B 文件（无版本号，持续更新），存放在项目根目录。</div><div class="bq-line">功能契约事实源: <code>http-server.cli.spec.yaml</code>（OpenSpec 格式，review 审计依据）。</div></blockquote>
 <h2 id="cli-命令">CLI 命令</h2>
@@ -627,12 +627,10 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <li>图形化管理面板 — 端口 8180，<code>hs dashboard -o</code> 打开 ✅ — <code>documents/hs-dashboard-design-v2.0-20260629.md</code></li>
 <li><code>hs dashboard [stop|status|restart] [--json]</code> — 管理仪表盘 ✅</li>
 <li>中英文语言切换 — 🇨🇳 <code>/?lang=zh</code> ↔ 🇺🇸 <code>/en</code>，右上角悬浮 pill ✅</li>
-<li>工具栏 — 60s 倒计时自动刷新 / 刷新按钮 / Kill All 一键关闭 ✅</li>
+<li>工具栏 — 60s 倒计时自动刷新 / 刷新按钮 / 按页签切换按钮（Instances: 刷新+全部关闭；Webs: 刷新+新增）✅</li>
 <li>双页签 — <code>Instances(N)</code>（运行实例）/ <code>Webs(N)</code>（<code>hs web</code> 注册表增删改查）✅ — <code>documents/http-server-cl020-dashboard-tabs-design-v1.0.md</code></li>
 </ul>
-<p>5a. Instances 表 7 列 — Info（<code>Index:</code> / <code>Folder:</code> 两行，点击弹框看该实例 JSON）| Port（<code>{port} ↗📋</code>）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（<code>MM/DD HH:MM:SS</code>）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅</p>
-<p>5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 <code>hs web</code> 注册 ✅</p>
-<p>5c. <code>hs dashboard --url [--json]</code> — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅</p>
+<p>5a. Instances 表 7 列 — Info（<code>Index:</code> / <code>Folder:</code> 两行，点击弹框看该实例 JSON）| Port（<code>{port} ↗📋</code>）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（<code>MM/DD HH:MM:SS</code>）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅ 5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 <code>hs web</code> 注册 ✅ 5c. <code>hs dashboard --url [--json]</code> — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅ 5d. <code>＜title＞</code> 三段 <code>HS Dashboard · v{major.minor} · {YYYYMMDD}</code>（版本 <code>__version__</code> + 日期 <code>__release_date__</code>，服务端替换 <code>{{TITLE}}</code>）；页头 h1 只显示简名 <code>HS Dashboard</code> ✅ 5d2. 弹框回车 = 点主按钮（Web 编辑/新增/存为 Web 的 INPUT 上 Enter 即保存；输入法组词态与 SELECT 不触发）✅ — <code>documents/http-server-cl023-dashboard-enter-h1-design-v1.0.md</code> 5e. 页签记忆 — URL hash <code>#instances</code> / <code>#webs</code>（刷新保留、可书签；语言切换链接带同一 hash）✅ 5f. Web 表 5 列 <code>Name / CMD / Port / Open / Action</code> — Port <code>{port} ↗📋</code>（链到 <code>s.url</code>，空则 <code>http://127.0.0.1:{port}</code>）；Name 点击弹框看该注册 JSON（<code>hs web show ＜名＞ --json</code> 同键集）；编辑可改 name ✅ — <code>documents/http-server-cl022-dashboard-ux-design-v1.0.md</code> 5g. <code>hs web update ＜name＞ --rename ＜new＞</code> — 改名与其它字段同一次落盘（保留 created_at；重名/非法 exit 2；API <code>new_name</code> 冲突 409）✅ 5h. registry 请求期新鲜读取 — <code>/api/status|ping|log|kill|kill-all|restart</code> 每请求新建 Registry/ServerManager（修 dashboard 启动后新注册实例恒 🔴 无响应 + Close 404 的缺陷）✅</p>
 <ul>
 <li>健康检查探活 — <code>/api/ping/＜port＞</code> 驱动 Status 四态（健康列已并入 Status）✅</li>
 <li>搜索过滤框 — 实例 &gt;10 时自动显示，实时按端口/路径关键字过滤 ✅</li>

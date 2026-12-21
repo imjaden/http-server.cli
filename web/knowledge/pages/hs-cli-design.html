@@ -2,7 +2,7 @@
 <!-- hm-docs-src-sha256: d7345577d82d14dc6bde349ef1c167d84494a096c25c82e19aae6b1437f970ba -->
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.16+tpl149e036c">
+<meta name="generator" content="html-gen v3.17+tpl149e036c">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>hs CLI 设计 v1.0 · 架构总纲</title>
@@ -517,7 +517,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
       <h1>hs CLI 设计 v1.0 · 架构总纲</h1>
       <div class="meta">字数: 3,723 · 阅读约 12 分钟<span class="meta-path"> · 路径: <code>hs-cli-design.md</code></span></div>
     </div>
-    <div class="doc-body" id="docBody"><blockquote><div class="bq-line">项目: http-server-cli</div><div class="bq-line">文件: <code>hs</code> CLI 工具 — 忘记端口，只管预览</div><div class="bq-line">数据目录: <code>~/.http-server-cli/</code></div></blockquote>
+    <div class="doc-body" id="docBody"><blockquote><div class="bq-line">项目: http-server-cli 文件: <code>hs</code> CLI 工具 — 忘记端口，只管预览数据目录: <code>~/.http-server-cli/</code></div></blockquote>
 <hr>
 <h2 id="目录">目录</h2>
 <ul>
@@ -532,8 +532,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 </ul>
 <hr>
 <h2 id="1-cli-入口-argparse-分派">1. CLI 入口：argparse 分派</h2>
-<p><strong>入口模块</strong>: <code>src/http_server_cli/cli.py</code></p>
-<p><strong>入口函数</strong>: <code>main()</code></p>
+<p><strong>入口模块</strong>: <code>src/http_server_cli/cli.py</code> <strong>入口函数</strong>: <code>main()</code></p>
 <h3 id="命令行入口">命令行入口</h3>
 <pre><code class="language-">python -m http_server_cli        # via __main__.py
 hs [command] [args]              # via pip-installed entry point</code></pre>
@@ -647,8 +646,7 @@ def _register(func):
 </ul>
 <hr>
 <h2 id="3-servermanager-类">3. ServerManager 类</h2>
-<p><strong>模块</strong>: <code>src/http_server_cli/server.py</code></p>
-<p><strong>类名</strong>: <code>ServerManager</code></p>
+<p><strong>模块</strong>: <code>src/http_server_cli/server.py</code> <strong>类名</strong>: <code>ServerManager</code></p>
 <h3 id="角色">角色</h3>
 <p><code>ServerManager</code> 是整个 CLI 的核心业务逻辑层，封装 HTTP 服务的<strong>全生命周期管理</strong>。它不直接处理 CLI 参数解析（交给命令处理器），也不直接负责 JSON 序列化（交给 <code>json_output</code>），而是聚焦于领域逻辑。</p>
 <h3 id="类结构">类结构</h3>
@@ -695,9 +693,7 @@ ServerManager (business logic layer)
 <h2 id="4-注册表系统">4. 注册表系统</h2>
 <p>采用<strong>双注册表架构</strong>，将用户服务与基础设施服务分离存储，互不干扰。</p>
 <h3 id="4-1-registry-用户-http-服务">4.1 Registry — 用户 HTTP 服务</h3>
-<p><strong>文件</strong>: <code>~/.http-server-cli/registry.json</code></p>
-<p><strong>模块</strong>: <code>src/http_server_cli/registry.py</code></p>
-<p><strong>类名</strong>: <code>Registry</code></p>
+<p><strong>文件</strong>: <code>~/.http-server-cli/registry.json</code> <strong>模块</strong>: <code>src/http_server_cli/registry.py</code> <strong>类名</strong>: <code>Registry</code></p>
 <h4 id="json-结构">JSON 结构</h4>
 <pre><code class="language-json">{
   "servers": [
@@ -755,9 +751,7 @@ ServerManager (business logic layer)
 <li><strong>原子写入</strong>：通过 <code>write_json()</code> 的临时文件 + <code>os.replace</code> 机制防止并发脏读。</li>
 </ul>
 <h3 id="4-2-managedregistry-基础设施服务">4.2 ManagedRegistry — 基础设施服务</h3>
-<p><strong>文件</strong>: <code>~/.http-server-cli/registry-managed.json</code></p>
-<p><strong>模块</strong>: <code>src/http_server_cli/registry_managed.py</code></p>
-<p><strong>类名</strong>: <code>ManagedRegistry</code></p>
+<p><strong>文件</strong>: <code>~/.http-server-cli/registry-managed.json</code> <strong>模块</strong>: <code>src/http_server_cli/registry_managed.py</code> <strong>类名</strong>: <code>ManagedRegistry</code></p>
 <h4 id="json-结构">JSON 结构</h4>
 <pre><code class="language-json">{
   "services": [
@@ -887,8 +881,7 @@ manager.kill('8080')
                                 data={servers: [...], managed: [...]})</code></pre>
 <hr>
 <h2 id="6-json-输出信封">6. JSON 输出信封</h2>
-<p><strong>模块</strong>: <code>src/http_server_cli/utils.py</code></p>
-<p><strong>函数</strong>: <code>json_output()</code></p>
+<p><strong>模块</strong>: <code>src/http_server_cli/utils.py</code> <strong>函数</strong>: <code>json_output()</code></p>
 <h3 id="信封格式">信封格式</h3>
 <pre><code class="language-json">{
   "success": true,
@@ -919,8 +912,7 @@ manager.kill('8080')
 </tr>
 <tr>
 <td><code>error</code></td>
-<td>`str\</td>
-<td>null`</td>
+<td><code>str|null</code></td>
 <td>失败时的错误描述，成功时为 <code>null</code></td>
 </tr>
 </tbody></table>
