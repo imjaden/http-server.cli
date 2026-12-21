@@ -1,18 +1,4 @@
 {
-  "documents/hs-cli-design-v1.0-20260624.md": {
-    "slug": "hs-cli-design",
-    "kind": "doc",
-    "md_sha256": "d7345577d82d14dc6bde349ef1c167d84494a096c25c82e19aae6b1437f970ba",
-    "page": "pages/hs-cli-design.html",
-    "page_sha256": "f76949ae9f795954b00dfba77f91fef554ef83b772f00625945406569fbb66d6"
-  },
-  "documents/http-server-cl019-daemon-shell-selfheal-design-v1.0-20261212.md": {
-    "slug": "http-server-cl019-daemon-shell-selfheal-design",
-    "kind": "doc",
-    "md_sha256": "351c85eb7cc0f02c30764e0cf66ef546a7dedb843f14b7c103d091b3bdcd1745",
-    "page": "pages/http-server-cl019-daemon-shell-selfheal-design.html",
-    "page_sha256": "106e159e21a3409ff831a80c6af14c9fea9b3a85d3fca1723fa8ed57ac9d96fb"
-  },
   "README.md": {
     "slug": "readme",
     "kind": "doc",
@@ -30,15 +16,29 @@
   "features.md": {
     "slug": "features",
     "kind": "doc",
-    "md_sha256": "331cf14b82a93acdcc719b567b19a542ac9659f4dc0c2236d0a2431fbec90b60",
+    "md_sha256": "cf4ef520a634f4f7b19405bdeeea672b9838e2b64aa65f5af216f035e5b58989",
     "page": "pages/features.html",
-    "page_sha256": "f4d9ea961ba88ffdf5a40954ca582c44db91752e2d1b8738347d62d908038d9d"
+    "page_sha256": "77641e8fd1b96c501a871d1199ecd018da0bb05d055c3ad777eed16c0601b166"
   },
   "AGENTS.md": {
     "slug": "agents",
     "kind": "doc",
-    "md_sha256": "f4fa4602de8d145cec706d487bf6c6200ad6f56323829ef5f0f2b135ac63cf06",
+    "md_sha256": "6321dfd9040d5010e885b9f387f5a9c432e6e7358a563eca964f20ce11951b68",
     "page": "pages/agents.html",
-    "page_sha256": "4d46f3b3e7042d7ddb135a3cda2fcd00c6489346b1b2f78ee9e2441c6e1d71c5"
+    "page_sha256": "e42af1549fbe821aa613db6ecbdf21b199b60da55edac50760089ad8c7122cc5"
+  },
+  "documents/hs-cli-design-v1.0-20260624.md": {
+    "slug": "hs-cli-design",
+    "kind": "doc",
+    "md_sha256": "d7345577d82d14dc6bde349ef1c167d84494a096c25c82e19aae6b1437f970ba",
+    "page": "pages/hs-cli-design.html",
+    "page_sha256": "f76949ae9f795954b00dfba77f91fef554ef83b772f00625945406569fbb66d6"
+  },
+  "documents/http-server-cl019-daemon-shell-selfheal-design-v1.0-20261212.md": {
+    "slug": "http-server-cl019-daemon-shell-selfheal-design",
+    "kind": "doc",
+    "md_sha256": "351c85eb7cc0f02c30764e0cf66ef546a7dedb843f14b7c103d091b3bdcd1745",
+    "page": "pages/http-server-cl019-daemon-shell-selfheal-design.html",
+    "page_sha256": "106e159e21a3409ff831a80c6af14c9fea9b3a85d3fca1723fa8ed57ac9d96fb"
   }
 }

@@ -503,7 +503,7 @@ pre code { background: none; padding: 0; }
         <div class="sidebar-title" title="回到知识库根页">📚 HS 仓库知识库</div>
         <button class="kw-copy-path" id="kwCopyPathBtn" title="复制页面路径">⧉</button>
       </div>
-      <div class="sub">documents + skills-governance · 6 篇 / 2 组</div>
+      <div class="sub">documents + skills-governance · 6 篇 / 1 组</div>
     </div>
     <div id="kwSectionsContainer"></div>
     <div class="kw-sidebar-footer">
@@ -546,8 +546,8 @@ pre code { background: none; padding: 0; }
 
 <script>
 (function() {
-  const GROUPS = [{"key": "overview", "label": "总览", "icon": "📌"}, {"key": "design", "label": "核心设计", "icon": "📐"}];  // [{key, label, icon}]
-  const ITEMS  = [{"title": "架构总纲", "group": "design", "section": "架构", "desc": "项目: http-server-cli", "section_icon": "🏗", "width": "xwide", "url": "pages/hs-cli-design.html"}, {"title": "外壳自愈设计", "group": "design", "section": "架构", "desc": "来源：script-miner 缺陷转交件", "section_icon": "🏗", "width": "xwide", "url": "pages/http-server-cl019-daemon-shell-selfheal-design.html"}, {"title": "项目说明", "group": "overview", "section": "总览", "desc": "Verify:", "section_icon": "📌", "width": "xwide", "url": "pages/readme.html"}, {"title": "中文说明", "group": "overview", "section": "总览", "desc": "验证：", "section_icon": "📌", "width": "xwide", "url": "pages/readme-zh.html"}, {"title": "功能清单", "group": "overview", "section": "总览", "desc": "零依赖 Python HTTP 服务 CLI。一键启动本地静态文件服务，忘记端口。", "section_icon": "📌", "width": "xwide", "url": "pages/features.html"}, {"title": "协作边界", "group": "overview", "section": "协作约定", "desc": "http-server（CLI hs，PyPI http-server-cli）：本地静态预览 + 服务注册与页面入口（hs web）。站点 https://http-server.cli.jaden.tech", "section_icon": "🤝", "width": "xwide", "url": "pages/agents.html"}];   // [{title, group, section?, badge?, url?, desc?, page_title?}]  page_title = 侧栏 tooltip 全名（缺省用 title）
+  const GROUPS = [{"key": "overview", "label": "总览与设计", "icon": "📌"}];  // [{key, label, icon}]
+  const ITEMS  = [{"title": "项目说明", "group": "overview", "section": "总览", "desc": "Verify:", "section_icon": "📌", "width": "xwide", "url": "pages/readme.html"}, {"title": "中文说明", "group": "overview", "section": "总览", "desc": "验证：", "section_icon": "📌", "width": "xwide", "url": "pages/readme-zh.html"}, {"title": "功能清单", "group": "overview", "section": "总览", "desc": "零依赖 Python HTTP 服务 CLI。一键启动本地静态文件服务，忘记端口。", "section_icon": "📌", "width": "xwide", "url": "pages/features.html"}, {"title": "协作边界", "group": "overview", "section": "协作约定", "desc": "http-server（CLI hs，PyPI http-server-cli）：本地静态预览 + 服务注册与页面入口（hs web）。站点 https://http-server.cli.jaden.tech", "section_icon": "🤝", "width": "xwide", "url": "pages/agents.html"}, {"title": "架构总纲", "group": "overview", "section": "架构", "desc": "项目: http-server-cli", "section_icon": "🏗", "width": "xwide", "url": "pages/hs-cli-design.html"}, {"title": "外壳自愈设计", "group": "overview", "section": "架构", "desc": "来源：script-miner 缺陷转交件", "section_icon": "🏗", "width": "xwide", "url": "pages/http-server-cl019-daemon-shell-selfheal-design.html"}];   // [{title, group, section?, badge?, url?, desc?, page_title?}]  page_title = 侧栏 tooltip 全名（缺省用 title）
 
   let activeGroup = GROUPS.length > 0 ? GROUPS[0].key : '';
   let activeItem = null;

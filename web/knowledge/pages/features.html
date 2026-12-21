@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- hm-docs-src-sha256: 331cf14b82a93acdcc719b567b19a542ac9659f4dc0c2236d0a2431fbec90b60 -->
+<!-- hm-docs-src-sha256: cf4ef520a634f4f7b19405bdeeea672b9838e2b64aa65f5af216f035e5b58989 -->
 <html lang="zh-CN">
 <head>
 <meta name="generator" content="html-gen v3.15+tpl79925cdd">
@@ -506,7 +506,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
   <div class="doc-main" id="docMain">
     <div class="doc-header">
       <h1>功能清单</h1>
-      <div class="meta">字数: 3,480 · 阅读约 12 分钟<span class="meta-path"> · 路径: <code>features.md</code></span></div>
+      <div class="meta">字数: 3,611 · 阅读约 12 分钟<span class="meta-path"> · 路径: <code>features.md</code></span></div>
     </div>
     <div class="doc-body" id="docBody"><blockquote>零依赖 Python HTTP 服务 CLI。一键启动本地静态文件服务，忘记端口。</blockquote>
 <p>&gt;</p>
@@ -524,7 +524,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <li><code>hs status ＜port|path＞ [--json]</code> — 查询单服务状态 ✅</li>
 <li><code>hs kill ＜port|path|name＞ [--json]</code> — 关闭服务 ✅</li>
 <li><code>hs kill-all [--json]</code> — 一键关闭所有 ✅</li>
-<li><code>hs history [--json]</code> — 历史启动记录 ✅</li>
+<li><code>hs history [--json]</code> — 历史启动记录（含 <code>cmd</code> 启动命令行 / 来源；旧记录读取补空串）✅ — HTTP-SERVER-CL021</li>
 <li><code>hs search ＜keyword＞ [--json]</code> — 模糊搜索实例 ✅</li>
 <li><code>hs version [--json]</code> — 版本号 ✅</li>
 <li><code>hs help</code> — 帮助信息 ✅</li>
@@ -612,7 +612,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <h2 id="数据持久化">数据持久化</h2>
 <ul>
 <li><code>registry.json</code> — 运行中服务注册（port/path/pid/domain/daemon/started_at/last_access_at/index_page/inject_svc_state）✅</li>
-<li><code>history.json</code> — 历史记录（started_at/ended_at/memory_mb）✅</li>
+<li><code>history.json</code> — 历史记录（started_at/ended_at/memory_mb/cmd）✅</li>
 <li><code>config.json</code> — 默认配置（port/domain）✅</li>
 <li><code>bookmarks.json</code> — 书签持久化 ✅</li>
 <li><code>services.json</code> — Web 服务注册持久化（name/cmd/url/open/created_at）✅</li>
@@ -625,13 +625,18 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <li><code>hs dashboard [stop|status|restart] [--json]</code> — 管理仪表盘 ✅</li>
 <li>中英文语言切换 — 🇨🇳 <code>/?lang=zh</code> ↔ 🇺🇸 <code>/en</code>，右上角悬浮 pill ✅</li>
 <li>工具栏 — 60s 倒计时自动刷新 / 刷新按钮 / Kill All 一键关闭 ✅</li>
-<li>服务器表格 — URL(Port) | Health | Status | CPU | Memory | Last Access | Action ✅</li>
-<li>健康检查探活 — 🟢/🟡/🔴 圆点标识 HTTP 响应状态 ✅</li>
+<li>双页签 — <code>Instances(N)</code>（运行实例）/ <code>Webs(N)</code>（<code>hs web</code> 注册表增删改查）✅ — <code>documents/http-server-cl020-dashboard-tabs-design-v1.0.md</code></li>
+</ul>
+<p>5a. Instances 表 7 列 — Info（<code>Index:</code> / <code>Folder:</code> 两行，点击弹框看该实例 JSON）| Port（<code>{port} ↗📋</code>）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（<code>MM/DD HH:MM:SS</code>）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅</p>
+<p>5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 <code>hs web</code> 注册 ✅</p>
+<p>5c. <code>hs dashboard --url [--json]</code> — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅</p>
+<ul>
+<li>健康检查探活 — <code>/api/ping/＜port＞</code> 驱动 Status 四态（健康列已并入 Status）✅</li>
 <li>搜索过滤框 — 实例 &gt;10 时自动显示，实时按端口/路径关键字过滤 ✅</li>
 <li>状态弹框 — 端口/路径/PID/内存/启动时间/日志路径/最近访问 + 最近 50 行日志 ✅</li>
 <li>一键复制 URL — 📋 按钮 ✅</li>
 <li>全局异常捕捉 — <code>window.onerror</code> 覆盖层弹框显示完整 stack trace ✅</li>
-<li>REST API — list / status / kill / kill-all / ping / log / info ✅</li>
+<li>REST API — list / status / kill / kill-all / ping / log / info / web list·add·update·remove ✅</li>
 </ul>
 <h2 id="mcp-集成">MCP 集成</h2>
 <ul>
@@ -658,7 +663,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 </ul>
 <h2 id="测试">测试</h2>
 <ul>
-<li>23 个测试模块，778 个测试用例（778 passed）✅ — <code>documents/test-design-spec-v1.2-20260702.md</code></li>
+<li>24 个测试模块，811 个测试用例（811 passed）✅ — <code>documents/test-design-spec-v1.2-20260702.md</code></li>
 <li><code>conftest.py</code> — autouse 数据隔离 + monkeypatch 路径注入 ✅</li>
 <li>集成测试模式 — mock <code>_COMMANDS</code> / <code>ensure_storage</code>，set <code>sys.argv</code>，catch <code>SystemExit</code> ✅</li>
 </ul>
