@@ -259,8 +259,9 @@ class ServiceStore:
                url: Optional[str] = None, open_mode: Optional[str] = None,
                use_domain: Optional[bool] = None,
                use_port: Optional[bool] = None,
-               port: Optional[int] = None) -> bool:
-        """更新注册的 cmd / url / open / use_domain / use_port / port。返回 True 表示成功，False 表示未找到。
+               port: Optional[int] = None,
+               new_name: Optional[str] = None) -> bool:
+        """更新注册的 cmd / url / open / use_domain / use_port / port；可同时改名。返回 True 表示成功，False 表示未找到。
 
         - cmd=None: 保持原值
         - url=None: 保持原值。传空字符串 '' 清除 url。
@@ -268,10 +269,21 @@ class ServiceStore:
         - use_domain=None: 保持原值。显式 True/False 设置。
         - use_port=None: 保持原值。False（--no-port）同时清空 port 值（D9b）。
         - port=None: 保持原值。传整数则设置 port 并自动 use_port=True。
+        - new_name=None: 保持原名。传新名则改名（校验格式；与既有注册同名且非自己 → ValueError），
+          其余字段与改名同一次落盘（CL022）。
         """
         services = self._read_all()
+        if new_name is not None:
+            new_name = new_name.strip()
+            err = self.validate_name(new_name)
+            if err:
+                raise ValueError(err)
+            if new_name != name and any(s['name'] == new_name for s in services):
+                raise ValueError(f"service '{new_name}' already exists")
         for s in services:
             if s['name'] == name:
+                if new_name is not None and new_name != name:
+                    s['name'] = new_name
                 if cmd is not None:
                     err = self.validate_cmd(cmd)
                     if err:

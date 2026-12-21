@@ -1616,7 +1616,7 @@ def _web_help():
     print('            --force 覆盖同名并跳过判重；--merge-into <name> 不新建，参数并入既有条目')
     print('            近名（忽略 -/./_/大小写）⇒ 仅 warning，不阻断')
     print('            未给 --url 且 cmd 含 -p/--port <N> ⇒ 提示可推断 URL（不写入）')
-    print('  update <name> [--cmd ...] [--url ...] [--open ...] [--domain|--no-domain] [--port <N>|--no-port] [--force]')
+    print('  update <name> [--cmd ...] [--url ...] [--open ...] [--domain|--no-domain] [--port <N>|--no-port] [--rename <new>] [--force]')
     print("            更新注册（清除语义: --url '' / --no-domain / --no-port；--force 跳过同 cmd 判重）")
     print('  list [--json|--plain] [--sort-by name|cmd+url]')
     print('            列出所有注册（风险条目带 ⚠️ 标记；重复/近名组给一行汇总，--json 带 duplicates）')
@@ -1643,6 +1643,7 @@ def _web_help():
     print('  --merge-into     不新建，把本次参数并入既有 <name>（add 专用；替代出口）')
     print('  --port           执行时注入 --port <N>（与 --domain 同开时 domain 先 port 后）')
     print('  --no-port        清除端口注入')
+    print('  --rename <new>   改注册名（保留 createdAt；新名冲突/非法退出 2；与其它更新同一次落盘）')
     print('  --no-probe       跳过探测，总是执行启动命令（强制重启）')
     print('  --json           结构化 JSON 输出')
     print()
@@ -2056,6 +2057,8 @@ def _web_update(args):
                         help='跳过 hs 型 cmd 的 --domain 防呆检查（逃生开关）')
     parser.add_argument('--force', action='store_true',
                         help='跳过「同 cmd 判重」（CL014 R1）')
+    parser.add_argument('--rename', dest='new_name', default=None,
+                        help='改注册名（保留 created_at；新名冲突/非法退出 2）')
     parser.add_argument('--json', action='store_true')
     parsed, _ = _parse_known_args(parser, args)
 
@@ -2085,9 +2088,10 @@ def _web_update(args):
 
     if (parsed.cmd is None and parsed.url is None and parsed.open_mode is None
             and not parsed.domain and not parsed.no_domain
-            and parsed.port is None and not parsed.no_port):
+            and parsed.port is None and not parsed.no_port
+            and parsed.new_name is None):
         err = ('Nothing to update: pass --cmd / --url / --open / --domain / --no-domain '
-               '/ --port / --no-port')
+               '/ --port / --no-port / --rename')
         if json_mode:
             json_output(False, cmd, error=err)
         else:
@@ -2102,6 +2106,16 @@ def _web_update(args):
             else:
                 print(f'❌ {err}', file=sys.stderr)
             sys.exit(2)   # CL005 D2：open_mode 非法
+    if parsed.new_name is not None:
+        err = ServiceStore.validate_name(parsed.new_name)
+        if err is None and parsed.new_name != parsed.name and store.get(parsed.new_name):
+            err = f"service '{parsed.new_name}' already exists"
+        if err:
+            if json_mode:
+                json_output(False, cmd, error=err)
+            else:
+                print(f'❌ {err}', file=sys.stderr)
+            sys.exit(2)   # CL022：改名非法/冲突
     if parsed.url is not None:
         err = ServiceStore.validate_url(parsed.url)
         if err:
@@ -2176,14 +2190,16 @@ def _web_update(args):
     try:
         store.update(parsed.name, cmd=parsed.cmd, url=parsed.url,
                      open_mode=parsed.open_mode, use_domain=use_domain,
-                     use_port=use_port, port=parsed.port)
-        updated = store.get(parsed.name)
+                     use_port=use_port, port=parsed.port,
+                     new_name=parsed.new_name)
+        eff_name = parsed.new_name or parsed.name
+        updated = store.get(eff_name)
         if updated is None:  # pragma: no cover - update 成功后必然存在
             return
         if json_mode:
             json_output(True, cmd, data=updated)
         else:
-            print(f"✅ Service '{parsed.name}' updated")
+            print(f"✅ Service '{eff_name}' updated")
             print(f"   🚀 Cmd: {updated['cmd']}")
             if updated.get('url'):
                 print(f"   🌍 URL: {updated['url']}")

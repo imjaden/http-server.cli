@@ -5,7 +5,7 @@
 而我们在仓库里看不出问题。CL019 发版时踩过：元数据写 >=3.7、代码用 PEP 585
 运行时注解（`-> list[dict]`），3.8 及以下 import 直接 TypeError。
 
-这三条断言把「元数据说的」与「代码要求的」「版本声明的」钉在一起，改一处漏一处即红。
+这几条断言把「元数据说的」与「代码要求的」「版本声明的」钉在一起，改一处漏一处即红。
 """
 import re
 from pathlib import Path
@@ -50,3 +50,14 @@ def test_spec_and_changelog_versions_match_package():
     heads = re.findall(r'^##\s+([0-9]+\.[0-9]+\.[0-9]+)\s*\(', CHANGELOG.read_text(encoding='utf-8'), re.M)
     assert heads, 'CHANGELOG 应有 "## X.Y.Z (date)" 版本节'
     assert heads[0] == __version__, f'CHANGELOG 最新版本节={heads[0]} != __version__={__version__}'
+
+
+def test_release_date_matches_changelog_section():
+    """`__release_date__` 必须等于 CHANGELOG 当前版本节日期（dashboard 标题三段取它，CL022）。"""
+    from http_server_cli import __version__, __release_date__
+
+    m = re.search(rf'^##\s+{re.escape(__version__)}\s+\((\d{{4}}-\d{{2}}-\d{{2}})\)',
+                  CHANGELOG.read_text(encoding='utf-8'), re.M)
+    assert m, f'CHANGELOG 缺 "## {__version__} (YYYY-MM-DD)" 版本节'
+    assert __release_date__ == m.group(1), \
+        f'__release_date__={__release_date__} != CHANGELOG {__version__} 日期 {m.group(1)}'

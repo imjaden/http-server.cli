@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -132,10 +133,12 @@ class TestJsonMode:
 
 class TestHTMLPage:
     def test_html_page_contains_dashboard_title(self):
-        """中文版 HTML 包含中文 UI 元素"""
-        from http_server_cli.dashboard import _get_html
+        """中文版 HTML 包含中文 UI 元素（CL022：{{TITLE}} 由服务端替换为 HS Dashboard · v… · YYYYMMDD）"""
+        from http_server_cli.dashboard import _get_html, _render_html
         html = _get_html()
-        assert 'hs dashboard' in html or 'HTTP Server Dashboard' in html
+        assert '{{TITLE}}' in html and 'HS Dashboard' not in html.split('<style>')[0]
+        html = _render_html()
+        assert 'HS Dashboard' in html
         assert '全部关闭' in html
         assert '<th>Info</th>' in html and '<th>Port</th>' in html
         assert 'fetch' in html or '/api/servers' in html
@@ -149,9 +152,9 @@ class TestHTMLPage:
 
     def test_html_en_version(self):
         """英文版 HTML 可加载且包含英文 UI 文字"""
-        from http_server_cli.dashboard import _get_html
-        html = _get_html('en')
-        assert 'HTTP Server Dashboard' in html
+        from http_server_cli.dashboard import _render_html
+        html = _render_html('en')
+        assert 'HS Dashboard' in html
         assert 'Loading...' in html
         assert 'Refresh' in html
         assert 'Kill All' in html
@@ -625,6 +628,22 @@ class TestWebRegistryApi:
         h._handle_web_update()
         assert h._resp[1] == 404
 
+    def test_web_update_rename_and_conflict_409(self):
+        """CL022：/api/web/update 支持 new_name；新名冲突 409 / 非法名 400。"""
+        from http_server_cli.services import ServiceStore
+        ServiceStore().add('a', 'echo a')
+        ServiceStore().add('b', 'echo b')
+        h = self._handler({'name': 'a', 'new_name': 'c'})
+        h._handle_web_update()
+        resp, status = h._resp
+        assert status == 200 and resp['data']['name'] == 'c'
+        h2 = self._handler({'name': 'c', 'new_name': 'b'})
+        h2._handle_web_update()
+        assert h2._resp[1] == 409 and h2._resp[0]['success'] is False
+        h3 = self._handler({'name': 'c', 'new_name': 'bad name!'})
+        h3._handle_web_update()
+        assert h3._resp[1] == 400
+
     def test_status_payload_is_superset_of_cli_start_json(self):
         """D1：/api/status 的 data 覆盖 `hs <path> -i <index> -p <port> -d --json` 的 data 键 + 展示字段。"""
         from http_server_cli.server import ServerManager
@@ -746,3 +765,138 @@ class TestDashboardUrlCli:
         from http_server_cli.cli import _HELP
         text = '\n'.join(_HELP) if isinstance(_HELP, (list, tuple)) else str(_HELP)
         assert '--url' in text and '指令型菜单项' in text
+
+
+# ── CL022：标题三段 / 工具栏随页签 / hash 记忆 / Web 表 5 列 / stale registry 修复 ──
+
+class TestCl022FreshRegistry:
+    """dashboard 启动后新注册的实例必须能被 /api/status /api/kill /api/kill-all 看到。
+
+    旧实现：DashboardHandler 持有 serve() 时的 ServerManager（registry 快照停在启动那一刻），
+    `/api/servers` 却每次新建 ⇒ 列表有、ping/status/kill 查不到 ⇒ 前端永远 🔴 无响应且 Close 404。
+    """
+
+    @staticmethod
+    def _handler():
+        from http_server_cli.dashboard import DashboardHandler
+        from http_server_cli.server import ServerManager
+        h = DashboardHandler.__new__(DashboardHandler)
+        h.manager = ServerManager()          # 快照：此刻 registry 为空
+        h._resp = None
+        h._json = lambda d, s=200: setattr(h, '_resp', (d, s))
+        h._error = lambda msg, s=404: setattr(h, '_resp', ({'error': msg, 'success': False}, s))
+        return h
+
+    def test_status_sees_entry_added_after_handler_built(self):
+        from http_server_cli.registry import Registry
+        h = self._handler()
+        Registry().add(port=18765, path='/tmp/late', pid=999999, domain='127.0.0.1')
+        h._handle_get_status(18765)
+        resp, status = h._resp
+        assert status == 200 and resp['data']['found'] is True
+        assert resp['data']['port'] == 18765
+
+    def test_kill_sees_entry_added_after_handler_built(self):
+        from http_server_cli.registry import Registry
+        h = self._handler()
+        Registry().add(port=18766, path='/tmp/late2', pid=999999, domain='127.0.0.1')
+        h._handle_kill(18766)
+        resp, status = h._resp
+        assert status == 200 and resp['success'] is True and resp['data']['killed'] is False
+        assert Registry().find(port=18766) is None          # 登记已删、未 404
+
+    def test_kill_all_sees_entry_added_after_handler_built(self):
+        from http_server_cli.registry import Registry
+        h = self._handler()
+        Registry().add(port=18767, path='/tmp/late3', pid=999999, domain='127.0.0.1')
+        h._handle_kill_all()
+        resp, status = h._resp
+        assert status == 200 and resp['data']['total'] == 1
+
+
+class TestCl022TitleAndToolbar:
+    def test_title_three_segments(self):
+        """title = HS Dashboard · v{major.minor} · {YYYYMMDD}（日期同 __release_date__）"""
+        from http_server_cli import __version__, __release_date__
+        from http_server_cli.dashboard import _dashboard_title
+        short = '.'.join(__version__.split('.')[:2])
+        want = f"HS Dashboard · v{short} · {__release_date__.replace('-', '')}"
+        assert _dashboard_title() == want
+
+    def test_title_degrades_without_date(self, monkeypatch):
+        import http_server_cli
+        from http_server_cli.dashboard import _dashboard_title
+        monkeypatch.setattr(http_server_cli, '__release_date__', '')
+        assert _dashboard_title().startswith('HS Dashboard · v')
+        assert _dashboard_title().count('·') == 1
+
+    def test_render_html_substitutes_placeholder(self):
+        from http_server_cli.dashboard import _render_html
+        for lang in ('zh', 'en'):
+            html = _render_html(lang)
+            assert '{{TITLE}}' not in html
+            assert '<title>HS Dashboard · v' in html
+            assert 'HS Dashboard · v' in html.split('</title>')[1]
+
+    def test_toolbar_buttons_switch_with_tab(self):
+        """工具栏：Instances → Refresh + Kill All；Webs → Refresh + Add（Add 从 panel-webs 挪到工具栏）"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert re.search(r'<div class="header-toolbar">.*?btn-refresh.*?btn-kill-all.*?btn-web-add',
+                             html, re.S), lang
+            assert 'onclick="refreshAll()"' in html
+            assert "document.getElementById('btn-web-add').style.display = name === 'webs' ? '' : 'none'" in html
+
+    def test_panel_webs_contains_only_table_wrap(self):
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert re.search(r'<div id="panel-webs" style="display:none">\s*<div class="table-wrap">', html)
+            panel = html.split('<div id="panel-webs" style="display:none">')[1].split('</table></div>')[0]
+            assert 'btn-web-add' not in panel and '<button' not in panel
+
+    def test_tab_hash_memory(self):
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert 'location.hash' in html
+            assert 'history.replaceState' in html
+            assert 'switchTab(initialTab())' in html
+            assert "h === 'webs'" in html
+            assert 'syncLangLinks' in html
+
+    def test_web_table_five_columns_in_order(self):
+        """Web 表列：Name / CMD / Port / Open / Action（URL 列已去掉）"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            m = re.search(r'<th>Name</th>(.*?)</tr>', html, re.S)
+            cols = ['Name'] + re.findall(r'<th>(.*?)</th>', m.group(1))
+            assert cols == ['Name', 'CMD', 'Port', 'Open', 'Action'], lang
+
+    def test_web_port_cell_links_and_copies(self):
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert "s.url || (port ? ('http://127.0.0.1:' + port) : '')" in html
+            assert "port + ' ↗</a>'" in html
+            assert 'copyURL(event' in html
+            assert "hs web show ' + s.name + ' --json'" in html
+
+    def test_web_name_click_opens_modal(self):
+        from http_server_cli.dashboard import _get_html
+        zh = _get_html('zh')
+        assert 'showWebInfo(' in zh
+        assert 'Web JSON（hs web show 输出）' in zh
+        en = _get_html('en')
+        assert 'Web JSON (hs web show output)' in en
+
+    def test_web_edit_allows_rename(self):
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert "payload.new_name = name" in html
+            assert 'hintRename' in html
+            # 编辑态 name 不再只读
+            assert 'readonly' not in html.split('id="wf-name"')[1].split('>')[0]

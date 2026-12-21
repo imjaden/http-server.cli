@@ -280,7 +280,7 @@ class TestPlumbing:
                 pass
 
         class FakeManager:
-            def __init__(self, entry):
+            def __init__(self):
                 self.registry = FakeRegistry(entry)
                 self.kwargs = {}
 
@@ -291,11 +291,14 @@ class TestPlumbing:
         entry = {'port': 8123, 'path': '/tmp/site', 'pid': 0,
                  'inject_svc_state': True, 'index_page': 'sub/x.html'}
         handler = object.__new__(dashboard.DashboardHandler)
-        fake = FakeManager(entry)
+        fake = FakeManager()
         handler.manager = fake          # type: ignore[assignment]
         handler._json = lambda *a, **k: None          # 不写 socket
         handler._error = lambda *a, **k: None
         monkeypatch.setattr(dashboard, 'is_process_alive', lambda pid: False)
+        # CL022：handler 每个请求新建 Registry / ServerManager（server 内 registry 是请求期快照）
+        monkeypatch.setattr(dashboard, 'Registry', lambda: FakeRegistry(entry))
+        monkeypatch.setattr(dashboard, 'ServerManager', lambda: fake)
 
         handler._handle_restart(8123)
 

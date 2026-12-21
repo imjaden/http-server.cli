@@ -20,6 +20,7 @@ import webbrowser
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Any, Optional
 
+from http_server_cli.registry import Registry
 from http_server_cli.registry_managed import ManagedRegistry
 from http_server_cli.server import ServerManager
 from http_server_cli.utils import (
@@ -47,6 +48,30 @@ def _get_html(lang: str = 'zh') -> str:
         except FileNotFoundError:
             _DASHBOARD_CACHE[lang] = f'<html><body><h1>Dashboard HTML ({filename}) not found</h1></body></html>'
     return _DASHBOARD_CACHE[lang]
+
+
+def _version_short(version: str) -> str:
+    """'1.7.3' → '1.7'（标题只显示 major.minor）。"""
+    return '.'.join(str(version).split('.')[:2])
+
+
+def _dashboard_title() -> str:
+    """标题三段：HS Dashboard · v{major.minor} · {YYYYMMDD}（CL022）。
+
+    版本取包内 `__version__`，日期取包内 `__release_date__`（与 CHANGELOG 版本节同源，
+    由 tests/test_packaging_metadata.py 守卫）；日期缺失/畸形时退化为两段。
+    """
+    from http_server_cli import __version__, __release_date__
+    title = f'HS Dashboard · v{_version_short(__version__)}'
+    digits = re.sub(r'[^0-9]', '', __release_date__ or '')
+    if len(digits) == 8:
+        title += f' · {digits}'
+    return title
+
+
+def _render_html(lang: str = 'zh') -> str:
+    """加载 HTML 并把标题占位符 {{TITLE}} 换成真值（服务端替换 → 首屏无闪烁）。"""
+    return _get_html(lang).replace('{{TITLE}}', _dashboard_title())
 
 
 def _build_instance_url(entry: dict, port: int) -> str:
@@ -124,9 +149,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path = self.path.split('?')[0]
         if path == '/':
             lang = self._detect_lang()
-            self._html(_get_html(lang))
+            self._html(_render_html(lang))
         elif path == '/en':
-            self._html(_get_html('en'))
+            self._html(_render_html('en'))
         elif path == '/api/servers':
             self._handle_get_servers()
         elif path.startswith('/api/status/'):
@@ -230,7 +255,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         }})
 
     def _handle_get_status(self, port: int) -> None:
-        entry = self.manager.registry.find(port=port)
+        # CL022：每次请求取新 Registry（mtime 缓存 ⇒ 便宜）；长期持有旧快照会让
+        # dashboard 启动后新注册的实例 /api/status /api/ping /api/kill 全查不到（🔴 No response）
+        entry = Registry().find(port=port)
         if not entry:
             self._json({'success': True, 'command': 'status', 'data': {
                 'found': False, 'port': port,
@@ -285,7 +312,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def _handle_ping(self, port: int) -> None:
         """对实例发送 HTTP HEAD 健康检查（2s 超时）"""
-        entry = self.manager.registry.find(port=port)
+        entry = Registry().find(port=port)
         if not entry:
             self._json({'success': True, 'port': port, 'alive': False,
                         'status_code': None, 'response_time_ms': None})
@@ -350,7 +377,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._error('not found', 404)
 
     def _handle_kill(self, port: int) -> None:
-        entry = self.manager.registry.find(port=port)
+        reg = Registry()
+        entry = reg.find(port=port)
         if not entry:
             self._error(f'端口 {port} 未注册')
             return
@@ -366,7 +394,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 killed = True
             except (ProcessLookupError, PermissionError, OSError):
                 pass
-        self.manager.registry.remove(port=port)
+        reg.remove(port=port)
         # 删除日志
         log_path = os.path.join(LOG_DIR, f'{port}.log')
         if os.path.isfile(log_path):
@@ -380,7 +408,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         }})
 
     def _handle_kill_all(self) -> None:
-        entries = self.manager.registry.all()
+        reg = Registry()
+        entries = reg.all()
         count = 0
         for entry in list(entries):
             pid = entry.get('pid')
@@ -394,7 +423,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         os.killpg(pgid, signal.SIGKILL)
                 except (ProcessLookupError, PermissionError, OSError):
                     pass
-            self.manager.registry.remove(port=port)
+            reg.remove(port=port)
             log_path = os.path.join(LOG_DIR, f'{port}.log')
             if os.path.isfile(log_path):
                 try:
@@ -407,7 +436,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         }})
 
     def _handle_restart(self, port: int) -> None:
-        entry = self.manager.registry.find(port=port)
+        reg = Registry()
+        entry = reg.find(port=port)
         if not entry:
             self._error(f'端口 {port} 未注册')
             return
@@ -423,7 +453,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     os.killpg(pgid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError, OSError):
                 pass
-        self.manager.registry.remove(port=port)
+        reg.remove(port=port)
         log_path = os.path.join(LOG_DIR, f'{port}.log')
         if os.path.isfile(log_path):
             try:
@@ -433,12 +463,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
         # start (daemon mode) —— CL010 SEC-002：从重启前的条目复原运行参数（开关 + 首页名）
         # 注：entry 在函数入口捕获（registry.remove 之后 find 已为空）
         # CL012 OBS-013：tail=False —— 否则 daemon 分支 tail -f 会永久阻塞单线程 HTTPServer
-        self.manager.start(path=path, daemon=True, json=False,
-                           inject_svc_state=entry.get('inject_svc_state', False),
-                           index_page=entry.get('index_page'), tail=False,
-                           cmd='dashboard:restart')
+        # CL022：用新 ServerManager（其 registry 是请求期快照），否则旧快照 save() 会抹掉
+        #        dashboard 启动后其他进程新增的登记
+        sm = ServerManager()
+        sm.start(path=path, daemon=True, json=False,
+                 inject_svc_state=entry.get('inject_svc_state', False),
+                 index_page=entry.get('index_page'), tail=False,
+                 cmd='dashboard:restart')
         # 获取新端口
-        new_entry = self.manager.registry.find(path=path)
+        new_entry = sm.registry.find(path=path)
         new_port = new_entry['port'] if new_entry else None
         self._json({'success': True, 'command': 'restart', 'data': {
             'path': path, 'old_port': port,
@@ -560,10 +593,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
             port = int(port) if port.strip().isdigit() else None
         if port in ('', 0):
             port = None
+        new_name = body.get('new_name') if has('new_name') else None
+        if new_name is not None:
+            new_name = str(new_name).strip() or None
         store = ServiceStore()
+        if new_name is not None:
+            err = ServiceStore.validate_name(new_name)
+            if err:
+                self._error(err, 400)
+                return
+            if new_name != name and store.get(new_name):
+                self._json({'success': False,
+                            'error': f"service '{new_name}' already exists"}, 409)
+                return
         try:
             found = store.update(name, cmd=cmd, url=url, open_mode=open_mode,
-                                 use_domain=use_domain, use_port=use_port, port=port)
+                                 use_domain=use_domain, use_port=use_port, port=port,
+                                 new_name=new_name)
         except ValueError as e:
             self._error(str(e), 400)
             return
@@ -573,7 +619,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not found:
             self._json({'success': False, 'error': f"service '{name}' not found"}, 404)
             return
-        self._json({'success': True, 'command': 'web-update', 'data': store.get(name) or {}})
+        self._json({'success': True, 'command': 'web-update',
+                    'data': store.get(new_name or name) or {}})
 
     def _handle_web_remove(self) -> None:
         from http_server_cli.services import ServiceStore, DataCorruptionError

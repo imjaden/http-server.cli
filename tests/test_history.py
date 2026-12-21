@@ -233,14 +233,36 @@ class TestHistoryCmdFromCli:
 
         entry = {'port': 8080, 'path': '/Users/test/proj', 'pid': None}
         new_entry = {'port': 8080, 'path': '/Users/test/proj', 'pid': 12345}
+
+        class FakeRegistry:
+            def find(self, port=None, path=None):
+                if port is not None:
+                    return entry if port == entry['port'] else None
+                return new_entry if path == new_entry['path'] else None
+
+            def remove(self, port=None, path=None):
+                pass
+
+        class FakeManager:
+            def __init__(self):
+                self.registry = FakeRegistry()
+                self.start_calls = []
+
+            def start(self, **kwargs):
+                self.start_calls.append(kwargs)
+                return True
+
+        fake = FakeManager()
         h = DashboardHandler.__new__(DashboardHandler)
         h.manager = MagicMock()
-        h.manager.registry.find.side_effect = [entry, new_entry]
         h._json = lambda payload, status=200: None
         h._error = lambda msg, status=404: None
+        # CL022：handler 每个请求新建 Registry / ServerManager（不读启动时快照）
+        monkeypatch.setattr('http_server_cli.dashboard.Registry', lambda: FakeRegistry())
+        monkeypatch.setattr('http_server_cli.dashboard.ServerManager', lambda: fake)
 
         h._handle_restart(8080)
-        assert h.manager.start.call_args.kwargs['cmd'] == 'dashboard:restart'
+        assert fake.start_calls[0]['cmd'] == 'dashboard:restart'
 
     def test_mcp_start_subprocess_tagged(self, monkeypatch):
         """mcp 子进程 hs start 带来源 env（与手敲命令区分）。"""

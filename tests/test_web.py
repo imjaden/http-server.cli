@@ -866,3 +866,57 @@ class TestWebListDuplicates:
         ServiceStore().add('a', cmd='echo a')
         _COMMANDS['web'](None, ['list', '--plain'])
         assert '⚠️' not in capsys.readouterr().out
+
+
+class TestWebRename:
+    """CL022：`hs web update <old> --rename <new>` —— 改名与其它字段同一次落盘。"""
+
+    def test_store_update_rename_keeps_created_at(self):
+        store = ServiceStore()
+        store.add('old', cmd='echo hi', url='http://127.0.0.1:8080')
+        created = store.get('old')['created_at']
+        assert store.update('old', new_name='new') is True
+        assert store.get('old') is None
+        svc = store.get('new')
+        assert svc['created_at'] == created and svc['cmd'] == 'echo hi'
+        assert svc['url'] == 'http://127.0.0.1:8080'
+
+    def test_store_update_rename_conflict_or_invalid(self):
+        store = ServiceStore()
+        store.add('a', cmd='echo a')
+        store.add('b', cmd='echo b')
+        with pytest.raises(ValueError):
+            store.update('a', new_name='b')
+        with pytest.raises(ValueError):
+            store.update('a', new_name='bad name!')
+        assert store.get('a') is not None and store.get('b') is not None
+
+    def test_cli_rename_json(self, capsys):
+        ServiceStore().add('old', cmd='echo hi')
+        _COMMANDS['web'](None, ['update', 'old', '--rename', 'new', '--json'])
+        data = json.loads(capsys.readouterr().out)
+        assert data['success'] is True and data['data']['name'] == 'new'
+        assert ServiceStore().get('old') is None and ServiceStore().get('new') is not None
+
+    def test_cli_rename_with_other_fields_single_write(self, capsys):
+        ServiceStore().add('old', cmd='echo hi')
+        _COMMANDS['web'](None, ['update', 'old', '--cmd', 'echo bye', '--rename', 'new'])
+        assert "Service 'new' updated" in capsys.readouterr().out
+        svc = ServiceStore().get('new')
+        assert svc['cmd'] == 'echo bye'
+
+    def test_cli_rename_conflict_exit2(self, capsys):
+        ServiceStore().add('a', cmd='echo a')
+        ServiceStore().add('b', cmd='echo b')
+        with pytest.raises(SystemExit) as exc:
+            _COMMANDS['web'](None, ['update', 'a', '--rename', 'b'])
+        assert exc.value.code == 2
+        assert 'already exists' in capsys.readouterr().err
+        assert ServiceStore().get('a') is not None
+
+    def test_cli_nothing_to_update_mentions_rename(self, capsys):
+        ServiceStore().add('a', cmd='echo a')
+        with pytest.raises(SystemExit) as exc:
+            _COMMANDS['web'](None, ['update', 'a'])
+        assert exc.value.code == 2
+        assert '--rename' in capsys.readouterr().err
