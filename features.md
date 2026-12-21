@@ -122,7 +122,8 @@
 5a. Instances 表 7 列 — Info（`Index:` / `Folder:` 两行，点击弹框看该实例 JSON）| Port（`{port} ↗📋`）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（`MM/DD HH:MM:SS`）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅
 5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 `hs web` 注册 ✅
 5c. `hs dashboard --url [--json]` — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅
-5d. 标题三段 `HS Dashboard · v{major.minor} · {YYYYMMDD}`（版本 `__version__` + 日期 `__release_date__`，服务端替换 `{{TITLE}}`）✅
+5d. `<title>` 三段 `HS Dashboard · v{major.minor} · {YYYYMMDD}`（版本 `__version__` + 日期 `__release_date__`，服务端替换 `{{TITLE}}`）；页头 h1 只显示简名 `HS Dashboard` ✅
+5d2. 弹框回车 = 点主按钮（Web 编辑/新增/存为 Web 的 INPUT 上 Enter 即保存；输入法组词态与 SELECT 不触发）✅ — `documents/http-server-cl023-dashboard-enter-h1-design-v1.0.md`
 5e. 页签记忆 — URL hash `#instances` / `#webs`（刷新保留、可书签；语言切换链接带同一 hash）✅
 5f. Web 表 5 列 `Name / CMD / Port / Open / Action` — Port `{port} ↗📋`（链到 `s.url`，空则 `http://127.0.0.1:{port}`）；Name 点击弹框看该注册 JSON（`hs web show <名> --json` 同键集）；编辑可改 name ✅ — `documents/http-server-cl022-dashboard-ux-design-v1.0.md`
 5g. `hs web update <name> --rename <new>` — 改名与其它字段同一次落盘（保留 created_at；重名/非法 exit 2；API `new_name` 冲突 409）✅
