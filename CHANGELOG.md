@@ -6,7 +6,7 @@ _（待发版：随手追加，不冻结。发版时把本节条目剪到新版�
 
 ## 1.8.0 (2026-12-22)
 
-Released: PyPI 1.8.0 · tag v1.8.0
+Released: PyPI 1.8.0 · tag v1.8.0 · CI https://github.com/imjaden/http-server.cli/actions/runs/51024698405
 
 ### Changed
 - **`hs dashboard` 现在一打开就是新版面板（v2.0 成为默认入口）**（HTTP-SERVER-CL024）— 之前要手动敲 `/v2` 才看得到新版，默认地址仍是旧版双页签页；现在 `hs dashboard --url` 给的就是新版（单表格版式、`Web｜Instance` 外链页签、页脚可切回旧版），旧版退到 `/v1`（英文 `/v1/en`）仍可用。
