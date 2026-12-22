@@ -128,6 +128,7 @@
 5f. Web 表 5 列 `Name / CMD / Port / Open / Action` — Port `{port} ↗📋`（链到 `s.url`，空则 `http://127.0.0.1:{port}`）；Name 点击弹框看该注册 JSON（`hs web show <名> --json` 同键集）；编辑可改 name ✅ — `documents/http-server-cl022-dashboard-ux-design-v1.0.md`
 5g. `hs web update <name> --rename <new>` — 改名与其它字段同一次落盘（保留 created_at；重名/非法 exit 2；API `new_name` 冲突 409）✅
 5h. registry 请求期新鲜读取 — `/api/status|ping|log|kill|kill-all|restart` 每请求新建 Registry/ServerManager（修 dashboard 启动后新注册实例恒 🔴 无响应 + Close 404 的缺陷）✅
+5i. dashboard v2.0 单表格页面 — `/v2`｜`/v2/en`（`?tab=instances|webs`）：六区块照单表格页面结构规范 v1.0；header 内 `Web｜Instance` 外链切页签（一页一张表）；table-desc 1 行可展开；footer 恰 3 行（数据生成+分钟前 / 数据源 note / 版本行 + `v1.0↔v2.0` 切换）；取 行数 pill/搜索/CSV 导出/全屏/空态，不做 分栏/列可见性/拖拽/选择/分页/Cmd+F/排序；v1.0 保留在 `/`（过渡期默认）✅ — `documents/http-server-cl024-dashboard-v2-single-table-design-v1.0.md`
 6. 健康检查探活 — `/api/ping/<port>` 驱动 Status 四态（健康列已并入 Status）✅
 7. 搜索过滤框 — 实例 >10 时自动显示，实时按端口/路径关键字过滤 ✅
 8. 状态弹框 — 端口/路径/PID/内存/启动时间/日志路径/最近访问 + 最近 50 行日志 ✅
