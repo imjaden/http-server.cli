@@ -929,25 +929,29 @@ class TestCl024DashboardV2:
             assert 'data-table' in html and 'wc-footer' in html
 
     def test_v2_route_dispatch(self):
-        """do_GET：/v2 → v2 zh；/v2/en → v2 en；/ 仍是 v1（过渡期默认入口不动）"""
+        """do_GET：1.8.0 起 / 与 /en 默认 v2；/v1、/v1/en 保留旧版；/v2 别名与 ?lang= 仍可用"""
         from http_server_cli.dashboard import DashboardHandler
 
-        def get_html(path):
+        def get_html(path, accept='zh-CN'):
             h = DashboardHandler.__new__(DashboardHandler)
             h.path = path
-            h.headers = {'Accept-Language': 'zh-CN'}
+            h.headers = {'Accept-Language': accept}
             got = {}
             h._html = lambda c: got.setdefault('html', c)
             h.do_GET()
             return got['html']
 
-        zh_v2 = get_html('/v2')
+        zh_v2 = get_html('/')
         assert 'id="wcFooter"' in zh_v2 and '数据源' in zh_v2
-        en_v2 = get_html('/v2/en')
+        en_v2 = get_html('/en')
         assert 'Auto refresh: 60s' in en_v2
         assert 'id="wcFooter"' in en_v2
-        v1 = get_html('/')
+        assert get_html('/v2') == zh_v2 and get_html('/v2/en') == en_v2
+        assert 'Auto refresh: 60s' in get_html('/', accept='en-US')
+        assert '数据源' in get_html('/en', accept='en-US') or '数据源' in get_html('/?lang=zh&tab=webs')
+        v1 = get_html('/v1')
         assert 'header-toolbar' in v1 and 'id="wcFooter"' not in v1
+        assert 'header-toolbar' in get_html('/v1/en') and 'id="wcFooter"' not in get_html('/v1/en')
 
     def test_v2_spec_block_order(self):
         """六区块 DOM 序：tabs-row → table-header → table-desc → table-wrap → wc-footer"""
@@ -980,6 +984,11 @@ class TestCl024DashboardV2:
             assert 'id="sw-v1"' in html and 'id="sw-v2"' in html
             assert 'dashboard v1.0' in html and 'dashboard v2.0' in html
             assert "getElementById('sw-v1').setAttribute('href', v1Href())" in html
+            # 1.8.0 默认入口 = v2：v1 退到 /v1（en /v1/en），zh 链接带 lang=zh 防 Accept-Language 抢走
+            assert "var _V2_ZH = '/';" in html and "var _V2_EN = '/en';" in html
+            assert "var _V1_ZH = '/v1';" in html and "var _V1_EN = '/v1/en';" in html
+            assert 'id="sw-v1" href="/v1"' in html and 'id="sw-v2" href="/"' in html
+            assert "_V2_ZH + '?lang=zh'" in html and "_V1_ZH + '?lang=zh'" in html
 
     def test_v2_keeps_all_features(self):
         """功能不回退：弹框 / 改名 / 回车 / 轮询 / 搜索 / 全屏 / CSV / 空态 / 行数 pill"""
@@ -1002,8 +1011,15 @@ class TestCl024DashboardV2:
             html = _get_html(lang)
             assert 'id="sw-v2"' in html and 'dashboard v2.0' in html
             assert 'dashboard v1.0' in html
-            expect = '/v2/en?tab=' if lang == 'en' else '/v2?tab='
+            expect = '/en?tab=' if lang == 'en' else '/?lang=zh&tab='
             assert expect + "' + _activeTab" in html
+            # 1.8.0：v1 自己的地址退到 /v1（en /v1/en），语言切换不再指向 /
+            if lang == 'en':
+                assert 'href="/v1/en" class="active">🇺🇸' in html and 'href="/v1?lang=zh">🇨🇳' in html
+                assert '<a href="/v1/en" style' in html
+            else:
+                assert 'href="/v1?lang=zh" class="active">🇨🇳' in html and 'href="/v1/en">🇺🇸' in html
+                assert '<a href="/v1" style' in html
 
     def test_info_api_has_release_date(self):
         from http_server_cli.dashboard import DashboardHandler

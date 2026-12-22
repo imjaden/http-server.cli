@@ -184,8 +184,8 @@
 <body>
   <div class="lang-switch">
     <div class="lang-toggle">
-      <a href="/?lang=zh">🇨🇳</a>
-      <a href="/en" class="active">🇺🇸</a>
+      <a href="/v1?lang=zh">🇨🇳</a>
+      <a href="/v1/en" class="active">🇺🇸</a>
     </div>
   </div>
 
@@ -272,8 +272,8 @@
       <div id="commands-body" style="padding:0 16px 12px;font-size:12px;color:#8b949e;line-height:1.8;"></div>
     </details>
     <div style="text-align:center;margin-top:8px;font-size:12px;">
-      <a href="/en" style="color:#fff;background:#1f6feb;border:1px solid #1f6feb;border-radius:6px;padding:2px 8px;text-decoration:none;">dashboard v1.0</a>
-      <a id="sw-v2" href="/v2/en" style="color:#8b949e;border:1px solid #30363d;border-radius:6px;padding:2px 8px;text-decoration:none;margin-left:6px;">dashboard v2.0</a>
+      <a href="/v1/en" style="color:#fff;background:#1f6feb;border:1px solid #1f6feb;border-radius:6px;padding:2px 8px;text-decoration:none;">dashboard v1.0</a>
+      <a id="sw-v2" href="/en" style="color:#8b949e;border:1px solid #30363d;border-radius:6px;padding:2px 8px;text-decoration:none;margin-left:6px;">dashboard v2.0</a>
     </div>
   </div>
 
@@ -416,7 +416,7 @@
         links[i].setAttribute('href', base + (location.hash || ''));
       }
       var sw = document.getElementById('sw-v2');
-      if (sw) sw.setAttribute('href', '/v2/en?tab=' + _activeTab);
+      if (sw) sw.setAttribute('href', '/en?tab=' + _activeTab);
     }
     function initialTab() {
       var h = (location.hash || '').replace('#', '');

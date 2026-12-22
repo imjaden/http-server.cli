@@ -156,15 +156,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = self.path.split('?')[0]
-        if path == '/':
+        if path in ('/', '/v2', '/v2/'):
             lang = self._detect_lang()
-            self._html(_render_html(lang))
-        elif path == '/en':
-            self._html(_render_html('en'))
-        elif path in ('/v2', '/v2/'):
-            self._html(_render_html(self._detect_lang(), 'v2'))
-        elif path in ('/v2/en', '/v2/en/'):
+            self._html(_render_html(lang, 'v2'))
+        elif path in ('/en', '/v2/en', '/v2/en/'):
             self._html(_render_html('en', 'v2'))
+        elif path in ('/v1', '/v1/'):
+            self._html(_render_html(self._detect_lang(), 'v1'))
+        elif path in ('/v1/en', '/v1/en/'):
+            self._html(_render_html('en', 'v1'))
         elif path == '/api/servers':
             self._handle_get_servers()
         elif path.startswith('/api/status/'):

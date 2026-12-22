@@ -171,8 +171,8 @@
 <body>
   <div class="lang-switch">
     <div class="lang-toggle">
-      <a href="/v2" id="lang-zh" class="active">🇨🇳</a>
-      <a href="/v2/en" id="lang-en">🇺🇸</a>
+      <a href="/" id="lang-zh" class="active">🇨🇳</a>
+      <a href="/en" id="lang-en">🇺🇸</a>
     </div>
   </div>
 
@@ -227,8 +227,8 @@
       <div class="wc-footer-line wc-footer-version">
         <span id="wc-version">http-server.cli · —</span>
         <span class="ver-switch">
-          <a id="sw-v1" href="/">dashboard v1.0</a>
-          <a id="sw-v2" href="/v2" class="active">dashboard v2.0</a>
+          <a id="sw-v1" href="/v1">dashboard v1.0</a>
+          <a id="sw-v2" href="/" class="active">dashboard v2.0</a>
         </span>
       </div>
     </div>
@@ -328,10 +328,10 @@
 
     // ── 页面身份（CL024：外链切页签，单页单表） ──
     var _LANG = 'zh';
-    var _V2_ZH = '/v2';
-    var _V2_EN = '/v2/en';
-    var _V1_ZH = '/';
-    var _V1_EN = '/en';
+    var _V2_ZH = '/';
+    var _V2_EN = '/en';
+    var _V1_ZH = '/v1';
+    var _V1_EN = '/v1/en';
 
     var _tab = 'instances';
     var _countdownValue = 60;
@@ -376,17 +376,17 @@
 
     // ── 链接（外链携带 tab 与语言） ──
     function tabHref(name) {
-      return (_LANG === 'zh' ? _V2_ZH : _V2_EN) + '?tab=' + name;
+      return (_LANG === 'zh' ? _V2_ZH + '?lang=zh' : _V2_EN) + '?tab=' + name;
     }
     function v1Href() {
-      return (_LANG === 'zh' ? _V1_ZH : _V1_EN) + '#' + _tab;
+      return (_LANG === 'zh' ? _V1_ZH + '?lang=zh' : _V1_EN) + '#' + _tab;
     }
     function syncLinks() {
       document.getElementById('tablink-webs').setAttribute('href', tabHref('webs'));
       document.getElementById('tablink-instances').setAttribute('href', tabHref('instances'));
       document.getElementById('tablink-webs').classList.toggle('active', _tab === 'webs');
       document.getElementById('tablink-instances').classList.toggle('active', _tab === 'instances');
-      document.getElementById('lang-zh').setAttribute('href', _V2_ZH + '?tab=' + _tab);
+      document.getElementById('lang-zh').setAttribute('href', _V2_ZH + '?lang=zh&tab=' + _tab);
       document.getElementById('lang-en').setAttribute('href', _V2_EN + '?tab=' + _tab);
       document.getElementById('sw-v1').setAttribute('href', v1Href());
       document.getElementById('sw-v2').setAttribute('href', tabHref(_tab));
