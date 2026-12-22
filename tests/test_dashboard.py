@@ -915,3 +915,109 @@ class TestCl022TitleAndToolbar:
             assert 'hintRename' in html
             # 编辑态 name 不再只读
             assert 'readonly' not in html.split('id="wf-name"')[1].split('>')[0]
+
+
+# ── CL024：dashboard v2.0（单表格页面结构规范 + 外链切页签 + footer v1.0|v2.0 切换） ──
+
+class TestCl024DashboardV2:
+    def test_v2_render_title_and_tabs(self):
+        from http_server_cli.dashboard import _render_html
+        for lang in ('zh', 'en'):
+            html = _render_html(lang, 'v2')
+            assert '{{TITLE}}' not in html
+            assert '<title>HS Dashboard · v' in html
+            assert 'data-table' in html and 'wc-footer' in html
+
+    def test_v2_route_dispatch(self):
+        """do_GET：/v2 → v2 zh；/v2/en → v2 en；/ 仍是 v1（过渡期默认入口不动）"""
+        from http_server_cli.dashboard import DashboardHandler
+
+        def get_html(path):
+            h = DashboardHandler.__new__(DashboardHandler)
+            h.path = path
+            h.headers = {'Accept-Language': 'zh-CN'}
+            got = {}
+            h._html = lambda c: got.setdefault('html', c)
+            h.do_GET()
+            return got['html']
+
+        zh_v2 = get_html('/v2')
+        assert 'id="wcFooter"' in zh_v2 and '数据源' in zh_v2
+        en_v2 = get_html('/v2/en')
+        assert 'Auto refresh: 60s' in en_v2
+        assert 'id="wcFooter"' in en_v2
+        v1 = get_html('/')
+        assert 'header-toolbar' in v1 and 'id="wcFooter"' not in v1
+
+    def test_v2_spec_block_order(self):
+        """六区块 DOM 序：tabs-row → table-header → table-desc → table-wrap → wc-footer"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang, 'v2')
+            markers = ['class="tabs-row no-tabs"', 'class="table-header"', 'class="table-desc"',
+                       'class="table-wrap"', 'id="wcFooter"']
+            idx = [html.index(m) for m in markers]
+            assert idx == sorted(idx), (lang, idx)
+
+    def test_v2_footer_three_lines_no_brand(self):
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang, 'v2')
+            footer = html.split('id="wcFooter"')[1].split('<div id="toast">')[0]
+            assert footer.count('class="wc-footer-line') == 3
+            assert 'wc-footer-brand' not in html
+            assert 'id="wc-generated"' in footer and 'id="wcNote"' in footer and 'id="wc-version"' in footer
+
+    def test_v2_external_tab_links_and_footer_switch(self):
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang, 'v2')
+            assert 'id="tablink-webs"' in html and 'id="tablink-instances"' in html
+            assert '?tab=webs' in html and '?tab=instances' in html
+            assert "classList.toggle('active', _tab === 'webs')" in html
+            assert 'URLSearchParams(location.search)' in html
+            # footer 版本行内的 v1.0|v2.0 切换
+            assert 'id="sw-v1"' in html and 'id="sw-v2"' in html
+            assert 'dashboard v1.0' in html and 'dashboard v2.0' in html
+            assert "getElementById('sw-v1').setAttribute('href', v1Href())" in html
+
+    def test_v2_keeps_all_features(self):
+        """功能不回退：弹框 / 改名 / 回车 / 轮询 / 搜索 / 全屏 / CSV / 空态 / 行数 pill"""
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang, 'v2')
+            for token in ('function showServerInfo(', 'function showWebInfo(', 'function openWebFormEdit(',
+                          'payload.new_name = name', 'e.isComposing',
+                          "document.addEventListener('keydown'", 'setInterval(',
+                          'function doSearch(', 'function exportCSV(', 'function toggleFullscreen(',
+                          'function renderInstances(', 'function renderWebs(', 'function killAll(',
+                          'id="statTotal"', 'id="statFilteredPill"', 'id="emptyState"',
+                          'id="exportBtn"', 'id="fsBtn"', 'id="search-input"',
+                          'data-gen=""', 'function renderGeneratedAgo('):
+                assert token in html, (lang, token)
+
+    def test_v1_footer_has_v2_switch(self):
+        from http_server_cli.dashboard import _get_html
+        for lang in ('zh', 'en'):
+            html = _get_html(lang)
+            assert 'id="sw-v2"' in html and 'dashboard v2.0' in html
+            assert 'dashboard v1.0' in html
+            expect = '/v2/en?tab=' if lang == 'en' else '/v2?tab='
+            assert expect + "' + _activeTab" in html
+
+    def test_info_api_has_release_date(self):
+        from http_server_cli.dashboard import DashboardHandler
+        h = DashboardHandler.__new__(DashboardHandler)
+        h._resp = None
+        h._json = lambda d, s=200: setattr(h, '_resp', (d, s))
+        h._handle_get_info()
+        resp, status = h._resp
+        assert status == 200 and resp['release_date'] and resp['version']
+
+    def test_v2_shares_v1_t_dictionary_shape(self):
+        """中英两份 v2 只差 T 块（除 T 块外字节相同）"""
+        from http_server_cli.dashboard import _get_html
+        zh = _get_html('zh', 'v2').split('// <T>')[0]
+        en = _get_html('en', 'v2').split('// <T>')[0]
+        zh = zh.replace('lang="zh-CN"', 'lang="en"')
+        assert zh.split('<style>')[1].split('</style>')[0] == en.split('<style>')[1].split('</style>')[0]

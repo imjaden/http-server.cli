@@ -37,17 +37,26 @@ from http_server_cli.utils import (
 
 _DASHBOARD_CACHE: dict = {}
 
-def _get_html(lang: str = 'zh') -> str:
-    """加载 HTML 页面，支持 'zh' (中文) 和 'en' (英文)"""
-    filename = 'dashboard.html' if lang == 'zh' else 'dashboard.en.html'
-    if lang not in _DASHBOARD_CACHE:
+# CL024：v1.0（双页签，hash 记忆）与 v2.0（单表格页面结构规范，外链切页签）双版本并存
+_DASHBOARD_FILES = {
+    'v1': {'zh': 'dashboard.html', 'en': 'dashboard.en.html'},
+    'v2': {'zh': 'dashboard.v2.html', 'en': 'dashboard.v2.en.html'},
+}
+
+
+def _get_html(lang: str = 'zh', variant: str = 'v1') -> str:
+    """加载 HTML 页面；lang='zh'|'en'，variant='v1'|'v2'"""
+    files = _DASHBOARD_FILES.get(variant, _DASHBOARD_FILES['v1'])
+    filename = files.get(lang, files['zh'])
+    key = (variant, lang)
+    if key not in _DASHBOARD_CACHE:
         html_path = os.path.join(SCRIPT_DIR, filename)
         try:
             with open(html_path, 'r', encoding='utf-8') as f:
-                _DASHBOARD_CACHE[lang] = f.read()
+                _DASHBOARD_CACHE[key] = f.read()
         except FileNotFoundError:
-            _DASHBOARD_CACHE[lang] = f'<html><body><h1>Dashboard HTML ({filename}) not found</h1></body></html>'
-    return _DASHBOARD_CACHE[lang]
+            _DASHBOARD_CACHE[key] = f'<html><body><h1>Dashboard HTML ({filename}) not found</h1></body></html>'
+    return _DASHBOARD_CACHE[key]
 
 
 def _version_short(version: str) -> str:
@@ -69,9 +78,9 @@ def _dashboard_title() -> str:
     return title
 
 
-def _render_html(lang: str = 'zh') -> str:
-    """加载 HTML 并把标题占位符 {{TITLE}} 换成真值（服务端替换 → 首屏无闪烁）。"""
-    return _get_html(lang).replace('{{TITLE}}', _dashboard_title())
+def _render_html(lang: str = 'zh', variant: str = 'v1') -> str:
+    """加载 HTML 并把标题占位符 {{TITLE}} 换成真值（服务端替换 → 首屏无闪烁）"""
+    return _get_html(lang, variant).replace('{{TITLE}}', _dashboard_title())
 
 
 def _build_instance_url(entry: dict, port: int) -> str:
@@ -152,6 +161,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._html(_render_html(lang))
         elif path == '/en':
             self._html(_render_html('en'))
+        elif path in ('/v2', '/v2/'):
+            self._html(_render_html(self._detect_lang(), 'v2'))
+        elif path in ('/v2/en', '/v2/en/'):
+            self._html(_render_html('en', 'v2'))
         elif path == '/api/servers':
             self._handle_get_servers()
         elif path.startswith('/api/status/'):
@@ -289,7 +302,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def _handle_get_info(self) -> None:
         """返回版本号与命令参考"""
-        from http_server_cli import __version__
+        from http_server_cli import __version__, __release_date__
         commands = [
             {'cmd': 'hs . [-o] [-d] [-f]', 'desc': '快捷启动（等价 hs start .）'},
             {'cmd': 'hs start [path] [-o] [-d] [-f] [-i <file>]', 'desc': '启动 HTTP 服务'},
@@ -308,7 +321,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             {'cmd': 'hs help', 'desc': '显示帮助'},
             {'cmd': 'hs version [--json]', 'desc': '版本号'},
         ]
-        self._json({'success': True, 'version': __version__, 'commands': commands})
+        self._json({'success': True, 'version': __version__,
+                    'release_date': __release_date__, 'commands': commands})
 
     def _handle_ping(self, port: int) -> None:
         """对实例发送 HTTP HEAD 健康检查（2s 超时）"""

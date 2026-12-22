@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE}}</title>
+  <link rel="icon" href="/hs-icon.svg">
+  <style>
+    /* 单表格页面结构规范 v1.0（hermes-manager documents/solutions/single-table-page-structure-spec-v1.0-20261221.md）
+       + html-gen table 模板（layout-table.html）关键视觉 token 摘抄；CL024 dashboard v2.0 */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0d1117; color: #c9d1d9; min-height: 100vh; padding: 24px;
+    }
+    .wrapper { max-width: 1180px; margin: 0 auto; }
+    .tabs-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .tabs-row.no-tabs { display: none; }
+    .table-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .table-header h1 { font-size: 20px; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+    .stat-pill {
+      display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 10px; border-radius: 20px;
+      font-size: 12px; color: #8b949e; background: #161b22; border: 1px solid #30363d; white-space: nowrap;
+    }
+    .stat-pill .num { font-weight: 700; color: #c9d1d9; font-family: 'SF Mono', Monaco, monospace; }
+    .tab-links { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-left: 4px; }
+    .tab-links a { color: #8b949e; text-decoration: none; padding: 4px 10px; border-radius: 6px; border: 1px solid transparent; }
+    .tab-links a:hover { color: #c9d1d9; background: #161b22; }
+    .tab-links a.active { color: #fff; background: #1f6feb; border-color: #1f6feb; font-weight: 600; }
+    .tab-sep { color: #484f58; }
+    .flex-1 { flex: 1 1 auto; }
+    .countdown { font-size: 13px; font-weight: 600; color: #58a6ff; font-family: 'SF Mono', monospace; min-width: 24px; text-align: center; }
+    .btn-refresh {
+      background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 8px;
+      padding: 6px 12px; cursor: pointer; font-size: 13px; transition: all 0.15s;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-refresh:hover { background: #30363d; }
+    .btn-danger {
+      background: #21262d; color: #f85149; border: 1px solid #f85149; border-radius: 8px;
+      padding: 6px 12px; cursor: pointer; font-size: 13px; transition: all 0.15s;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .btn-danger:hover { background: #f85149; color: #fff; }
+    .btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-ghost, .fs-btn {
+      background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 8px;
+      padding: 6px 10px; cursor: pointer; font-size: 13px;
+    }
+    .btn-ghost:hover, .fs-btn:hover { background: #30363d; }
+    .header-search {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid #30363d; background: #161b22;
+      color: #c9d1d9; font-size: 13px; outline: none; min-width: 200px;
+    }
+    .header-search:focus { border-color: #58a6ff; }
+    .header-search::placeholder { color: #484f58; }
+    .table-desc {
+      font-size: 12px; color: #8b949e; margin-bottom: 10px; line-height: 1.5;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; user-select: none;
+      border-left: 3px solid #30363d; padding-left: 8px;
+    }
+    .table-desc.expanded { white-space: normal; overflow: visible; }
+    .table-wrap { overflow-x: auto; border-radius: 8px; }
+    table.data-table {
+      width: 100%; min-width: 1020px; border-collapse: collapse; background: #161b22;
+      border: 1px solid #30363d; border-radius: 8px; overflow: hidden; table-layout: fixed;
+    }
+    thead { background: #21262d; position: sticky; top: 0; z-index: 2; }
+    th {
+      padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 600;
+      color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px;
+      border-bottom: 1px solid #30363d; white-space: nowrap;
+    }
+    td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #21262d; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #1c2128; }
+    .info-cell { cursor: pointer; }
+    .info-line { font-family: 'SF Mono', Monaco, monospace; font-size: 12px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .info-line.info-folder { color: #8b949e; }
+    .port-cell { font-family: 'SF Mono', Monaco, monospace; font-size: 13px; white-space: nowrap; }
+    .port-cell a { color: #58a6ff; text-decoration: none; }
+    .port-cell a:hover { text-decoration: underline; }
+    .status-cell, .action-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-badge {
+      display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      vertical-align: middle; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;
+    }
+    .status-badge.alive { background: rgba(63, 185, 80, 0.15); color: #3fb950; }
+    .status-badge.warn  { background: rgba(210, 153, 34, 0.15); color: #d29922; }
+    .status-badge.dead  { background: rgba(248, 81, 73, 0.15); color: #f85149; }
+    .stats-cell, .time-cell { font-family: 'SF Mono', Monaco, monospace; font-size: 12px; color: #8b949e; white-space: nowrap; }
+    .action-cell button + button { margin-left: 4px; }
+    .action-btn { border: none; cursor: pointer; padding: 4px 10px; border-radius: 6px; font-size: 12px; transition: all 0.15s; }
+    .action-btn.stop { background: rgba(248, 81, 73, 0.15); color: #f85149; }
+    .action-btn.stop:hover { background: #f85149; color: #fff; }
+    .action-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .icon-btn {
+      background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px;
+      padding: 3px 7px; cursor: pointer; font-size: 12px; transition: all 0.15s;
+    }
+    .icon-btn:hover { background: #30363d; }
+    .cmd-cell { font-family: 'SF Mono', Monaco, monospace; font-size: 12px; color: #c9d1d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cmd-cell.clickable { cursor: pointer; }
+    .empty-state { text-align: center; padding: 46px 20px; color: #8b949e; }
+    .empty-state p { margin-bottom: 8px; }
+    .empty-state .hint { font-size: 13px; color: #484f58; }
+    .wc-footer { margin-top: 22px; padding-top: 12px; border-top: 1px solid #21262d;
+                 font-size: 12px; color: #8b949e; display: flex; flex-direction: column; gap: 6px; }
+    .wc-footer-line { line-height: 1.5; }
+    .wc-footer-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    .wc-footer-note.expanded { white-space: normal; overflow: visible; }
+    .wc-footer-version { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .wc-footer-version .ver-switch { display: inline-flex; align-items: center; gap: 6px; }
+    .wc-footer-version .ver-switch a {
+      color: #8b949e; text-decoration: none; padding: 2px 8px; border: 1px solid #30363d;
+      border-radius: 6px; font-size: 12px;
+    }
+    .wc-footer-version .ver-switch a:hover { color: #c9d1d9; background: #161b22; }
+    .wc-footer-version .ver-switch a.active { color: #fff; background: #1f6feb; border-color: #1f6feb; }
+    #toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 8px;
+             font-size: 14px; transition: opacity 0.3s; opacity: 0; pointer-events: none; z-index: 1200; }
+    #toast.success { background: rgba(63, 185, 80, 0.2); border: 1px solid #3fb950; color: #3fb950; opacity: 1; }
+    #toast.error { background: rgba(248, 81, 73, 0.2); border: 1px solid #f85149; color: #f85149; opacity: 1; }
+    .copy-btn { cursor: pointer; opacity: 0.5; transition: opacity 0.15s; border: none; background: none;
+                color: #8b949e; font-size: 13px; padding: 0 3px; vertical-align: middle; }
+    .copy-btn:hover { opacity: 1; color: #c9d1d9; }
+    #error-overlay, #modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center;
+    }
+    #error-overlay.show, #modal-overlay.show { display: flex; }
+    #error-box, #modal-box {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+      padding: 22px; max-width: 680px; width: 92%; max-height: 84vh; overflow: auto;
+    }
+    #error-box { border-color: #f85149; }
+    #error-box h3 { color: #f85149; margin-bottom: 12px; }
+    #modal-box h3 { margin-bottom: 12px; font-size: 16px; }
+    #error-box pre, #modal-body pre {
+      background: #0d1117; padding: 12px; border-radius: 8px; font-size: 12px; color: #c9d1d9;
+      white-space: pre-wrap; word-break: break-all; margin-bottom: 12px; max-height: 320px; overflow: auto;
+      font-family: 'SF Mono', Monaco, monospace;
+    }
+    .modal-cmd { font-family: 'SF Mono', Monaco, monospace; font-size: 12px; color: #58a6ff; word-break: break-all; margin-bottom: 8px; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+    .btn-plain { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 7px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .btn-plain:hover { background: #30363d; }
+    .btn-primary { background: #1f6feb; color: #fff; border: 1px solid #1f6feb; padding: 7px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .btn-primary:hover { background: #388bfd; }
+    .form-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .form-row label { width: 120px; font-size: 12px; color: #8b949e; flex: none; }
+    .form-row input[type=text], .form-row input[type=number], .form-row select {
+      flex: 1; padding: 7px 10px; border-radius: 6px; border: 1px solid #30363d;
+      background: #0d1117; color: #c9d1d9; font-size: 13px; outline: none; font-family: 'SF Mono', Monaco, monospace;
+    }
+    .form-row input:focus, .form-row select:focus { border-color: #58a6ff; }
+    .form-row .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #c9d1d9; }
+    .form-hint { font-size: 12px; color: #8b949e; margin: -4px 0 10px 130px; }
+    .lang-switch {
+      position: fixed; top: 16px; right: 20px; z-index: 900;
+      background: rgba(22, 27, 34, 0.9); backdrop-filter: blur(12px);
+      border: 1px solid #30363d; border-radius: 28px; padding: 4px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.35);
+    }
+    .lang-toggle { display: flex; border-radius: 24px; overflow: hidden; border: 1px solid #30363d; }
+    .lang-toggle a { display: inline-block; padding: 5px 12px; font-size: 0.8rem; font-weight: 600; text-decoration: none; color: #8b949e; transition: all 0.2s; }
+    .lang-toggle a.active { background: #ffffff; color: #333; }
+    .lang-toggle a:hover:not(.active) { color: #c9d1d9; background: rgba(88, 166, 255, 0.08); }
+  </style>
+</head>
+<body>
+  <div class="lang-switch">
+    <div class="lang-toggle">
+      <a href="/v2" id="lang-zh" class="active">🇨🇳</a>
+      <a href="/v2/en" id="lang-en">🇺🇸</a>
+    </div>
+  </div>
+
+  <div class="wrapper" id="wrapper">
+    <!-- 1. wc-nav：本仓无全局菜单，跳过（见设计件取舍记录） -->
+    <!-- 2. tabs-row：页签已改为 header 内 Web|Instance 外链（CL024），本行折叠 -->
+    <div class="tabs-row no-tabs">
+      <div class="table-tabs" id="tabsBar"></div>
+      <div class="tabs-actions"></div>
+    </div>
+
+    <!-- 3. table-header -->
+    <div class="table-header">
+      <h1>
+        <svg viewBox="0 0 16 16" width="24" height="24" style="vertical-align:middle;margin-right:4px;" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="7.5" fill="#e0e0e0" class="hs-icon-circle"/><text x="8" y="11.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="9" fill="#333">hs</text></svg>
+        HS Dashboard
+      </h1>
+      <span class="stat-pill"><span class="num" id="statTotal">0</span> 条</span>
+      <span class="stat-pill" id="statFilteredPill" style="display:none"><span class="num" id="statFiltered">0</span> 已筛选</span>
+      <span class="tab-links" id="tabLinks">
+        <a class="tab-link" id="tablink-webs" href="/v2?tab=webs">Web</a>
+        <span class="tab-sep">|</span>
+        <a class="tab-link" id="tablink-instances" href="/v2?tab=instances">Instance</a>
+      </span>
+      <button class="btn-refresh" id="btn-refresh" onclick="refreshAll()">🔄 刷新</button>
+      <span class="countdown" id="countdown">60</span>
+      <button class="btn-danger" id="btn-kill-all" onclick="killAll()">🛑 全部关闭</button>
+      <button class="btn-refresh" id="btn-web-add" style="display:none" onclick="openWebFormNew()">➕ 新增</button>
+      <div class="flex-1"></div>
+      <input class="header-search" id="search-input" placeholder="🔍 搜索端口号或项目路径..." oninput="doSearch()">
+      <button class="btn-ghost" id="exportBtn" onclick="exportCSV()" title="导出 CSV">📥</button>
+      <button class="fs-btn" id="fsBtn" onclick="toggleFullscreen()" title="全屏">⛶</button>
+    </div>
+
+    <!-- 4. table-desc（1 行，点击展开/收回） -->
+    <div class="table-desc" id="tableDesc" onclick="toggleDesc()" title=""></div>
+
+    <!-- 5. 表格（单表格：当前 tab 一张表） -->
+    <div class="table-wrap">
+      <table class="data-table" id="dataTable">
+        <colgroup id="colgroup"></colgroup>
+        <thead id="thead"></thead>
+        <tbody id="tbody"><tr><td class="empty-state"><p>Loading...</p></td></tr></tbody>
+      </table>
+      <div class="empty-state" id="emptyState" style="display:none"><span class="icon">📭</span><span id="emptyText">—</span></div>
+    </div>
+
+    <!-- 6. wc-footer：恰好 3 行（生成时间 / 数据源 note / 版本行 + v1.0|v2.0 切换） -->
+    <div class="wc-footer" id="wcFooter">
+      <div class="wc-footer-line" id="wc-generated" data-gen="">—</div>
+      <div class="wc-footer-line wc-footer-note" id="wcNote" onclick="toggleNote()" title=""></div>
+      <div class="wc-footer-line wc-footer-version">
+        <span id="wc-version">http-server.cli · —</span>
+        <span class="ver-switch">
+          <a id="sw-v1" href="/">dashboard v1.0</a>
+          <a id="sw-v2" href="/v2" class="active">dashboard v2.0</a>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="modal-overlay">
+    <div id="modal-box">
+      <h3 id="modal-title"></h3>
+      <div id="modal-body"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <div id="error-overlay">
+    <div id="error-box">
+      <h3>⚠️ 出现异常</h3>
+      <pre id="error-detail"></pre>
+      <button class="btn-close-error btn-plain" onclick="closeError()">关闭</button>
+    </div>
+  </div>
+
+  <script>
+    // ── 文案字典（两份 HTML 只有本块不同：zh / en） ──
+    // <T>
+    var T = {
+      refresh: '🔄 刷新',
+      killAll: '🛑 全部关闭',
+      webAdd: '➕ 新增',
+      close: '关闭',
+      restart: '重启',
+      copyUrl: '复制 URL',
+      copyCmd: '复制指令',
+      saveWeb: '存为 Web 实例',
+      openTab: '在新标签页中打开',
+      infoTip: '点击查看该实例的 JSON 详情',
+      infoTipWeb: '点击查看该注册的 JSON 详情',
+      searchPlaceholder: '🔍 搜索端口号或项目路径...',
+      searchPlaceholderWeb: '🔍 搜索名称、命令或端口...',
+      empty: '没有正在运行的 HTTP 服务',
+      emptyHint: '使用 hs -o 启动一个',
+      emptyWebs: '还没有 web 注册（hs web add）',
+      emptyFiltered: '没有匹配的行',
+      stRunning: '运行中',
+      stAbnormal: '异常响应',
+      stNoResponse: '无响应',
+      stStopped: '已停止',
+      stChecking: '检测中',
+      modalInfoTitle: '实例 JSON（hs 指令输出）',
+      modalWebInfoTitle: 'Web JSON（hs web show 输出）',
+      modalLogTitle: '最近日志',
+      modalWebAdd: '新增 Web 注册',
+      modalWebEdit: '编辑 Web 注册',
+      modalSaveWeb: '存为 Web 实例',
+      modalDeleteWeb: '删除 Web 注册？',
+      fName: 'name', fCmd: 'cmd', fUrl: 'url', fOpen: 'open',
+      fDomain: 'use_domain', fPort: 'use_port', fPortNum: 'port', fForce: 'force',
+      hintCmd: '与 hs web list 同口径；open 取 url/cmd/both/none',
+      hintDomain: 'use_domain 会在运行时注入 config.domain（hs 型 cmd 不支持）',
+      hintForce: 'force=同名/同命令覆盖',
+      hintRename: '编辑时可直接改 name（等价 hs web update <旧名> --rename <新名>）',
+      save: '保存', cancel: '取消', del: '删除', ok: '好',
+      webAdded: '已新增注册', webUpdated: '已更新注册', webRemoved: '已删除注册',
+      killConfirm: '确定关闭此服务？', killAllConfirm: '确定关闭所有 HTTP 服务？',
+      killed: '已关闭', killAllDone: '所有服务已关闭', killFailed: '关闭失败',
+      restarted: '已重启', restartFailed: '重启失败',
+      copied: '已复制', copyFailed: '复制失败', saveFailed: '保存失败', deleteFailed: '删除失败',
+      getFailed: '获取服务信息失败', loadFailed: '获取服务列表失败',
+      webLoadFailed: '获取 Web 注册列表失败',
+      descText: '自动刷新: 60s；手工刷新：hs dashboard --url',
+      footerGen: '数据生成: ',
+      footerNote: '数据源: 本机 ~/.http-server.cli/registry.json（/api/servers）与 services.json（/api/web/list）；Last Access = 最近访问记账时间；自动刷新 60s',
+      exportTitle: '导出 CSV', fsTitle: '全屏',
+      csvEmpty: '无数据可导出', csvDone: '已导出 ',
+      tabInstance: 'Instance', tabWeb: 'Web',
+      v1Label: 'dashboard v1.0', v2Label: 'dashboard v2.0',
+      minuteAgo: '分钟前'
+    };
+    // </T>
+
+    // ── 全局异常捕捉 ──
+    window.onerror = function(msg, url, line, col, err) {
+      var detail = '消息: ' + msg + '\n文件: ' + (url || 'unknown') + '\n行号: ' + (line || '-') + '\n列号: ' + (col || '-');
+      if (err && err.stack) detail += '\n\n堆栈:\n' + err.stack;
+      document.getElementById('error-detail').textContent = detail;
+      document.getElementById('error-overlay').classList.add('show');
+      return true;
+    };
+    window.addEventListener('unhandledrejection', function(e) {
+      var detail = '未捕获的 Promise 异常: ' + (e.reason ? (e.reason.message || e.reason) : 'unknown');
+      if (e.reason && e.reason.stack) detail += '\n\n堆栈:\n' + e.reason.stack;
+      document.getElementById('error-detail').textContent = detail;
+      document.getElementById('error-overlay').classList.add('show');
+    });
+    function closeError() { document.getElementById('error-overlay').classList.remove('show'); }
+
+    // ── 页面身份（CL024：外链切页签，单页单表） ──
+    var _LANG = 'zh';
+    var _V2_ZH = '/v2';
+    var _V2_EN = '/v2/en';
+    var _V1_ZH = '/';
+    var _V1_EN = '/en';
+
+    var _tab = 'instances';
+    var _countdownValue = 60;
+    var _cachedServers = [];
+    var _webServices = [];
+    var _healthCache = {};
+    var _rowsServers = [];
+    var _rowsWebs = [];
+    var _lastGen = null;
+
+    // ── API / 工具 ──
+    function showToast(msg, type) {
+      var t = document.getElementById('toast');
+      t.textContent = msg; t.className = type;
+      setTimeout(function(){ t.className = ''; }, 3000);
+    }
+    function fetchAPI(url, method, cb, body) {
+      var opts = { method: method || 'GET' };
+      if (body !== undefined) {
+        opts.headers = { 'Content-Type': 'application/json' };
+        opts.body = JSON.stringify(body);
+      }
+      fetch(url, opts)
+        .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, body: j }; }); })
+        .then(function(res){ cb(null, res.body, res.ok); })
+        .catch(function(e){ cb(e, null, false); });
+    }
+    function esc(s) {
+      var d = document.createElement('div');
+      d.appendChild(document.createTextNode(s === null || s === undefined ? '' : String(s)));
+      return d.innerHTML;
+    }
+    function copyText(text, okMsg) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function() {
+          showToast(okMsg || T.copied, 'success');
+        }).catch(function() { showToast(T.copyFailed, 'error'); });
+      } else {
+        showToast(T.copyFailed, 'error');
+      }
+    }
+
+    // ── 链接（外链携带 tab 与语言） ──
+    function tabHref(name) {
+      return (_LANG === 'zh' ? _V2_ZH : _V2_EN) + '?tab=' + name;
+    }
+    function v1Href() {
+      return (_LANG === 'zh' ? _V1_ZH : _V1_EN) + '#' + _tab;
+    }
+    function syncLinks() {
+      document.getElementById('tablink-webs').setAttribute('href', tabHref('webs'));
+      document.getElementById('tablink-instances').setAttribute('href', tabHref('instances'));
+      document.getElementById('tablink-webs').classList.toggle('active', _tab === 'webs');
+      document.getElementById('tablink-instances').classList.toggle('active', _tab === 'instances');
+      document.getElementById('lang-zh').setAttribute('href', _V2_ZH + '?tab=' + _tab);
+      document.getElementById('lang-en').setAttribute('href', _V2_EN + '?tab=' + _tab);
+      document.getElementById('sw-v1').setAttribute('href', v1Href());
+      document.getElementById('sw-v2').setAttribute('href', tabHref(_tab));
+    }
+
+    // ── 倒计时（60s 自动刷新） ──
+    function resetCountdown() { _countdownValue = 60; document.getElementById('countdown').textContent = '60'; }
+    setInterval(function() {
+      _countdownValue--;
+      if (_countdownValue <= 0) { _countdownValue = 60; refreshAll(); }
+      document.getElementById('countdown').textContent = _countdownValue;
+      renderGeneratedAgo();
+    }, 1000);
+
+    // ── 弹框（通用）+ 回车 = 主按钮（CL023 口径） ──
+    function openModal(title, bodyHtml, actions) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      var wrap = document.getElementById('modal-actions');
+      wrap.innerHTML = '';
+      (actions || []).forEach(function(a) {
+        var b = document.createElement('button');
+        b.className = a.primary ? 'btn-primary' : 'btn-plain';
+        b.textContent = a.label;
+        b.onclick = a.onClick;
+        wrap.appendChild(b);
+      });
+      document.getElementById('modal-overlay').classList.add('show');
+    }
+    document.addEventListener('keydown', function(e) {
+      if (e.key !== 'Enter') return;
+      if (e.isComposing || e.keyCode === 229) return;
+      if (!document.getElementById('modal-overlay').classList.contains('show')) return;
+      var t = e.target;
+      if (!t || t.tagName !== 'INPUT') return;
+      if (!document.getElementById('modal-body').contains(t)) return;
+      var primary = document.querySelectorAll('#modal-actions button.btn-primary');
+      if (!primary.length) return;
+      e.preventDefault();
+      primary[primary.length - 1].click();
+    });
+    function closeModal() { document.getElementById('modal-overlay').classList.remove('show'); }
+    document.getElementById('modal-overlay').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+
+    // ── 表格列定义（单表格：按 tab 切表头） ──
+    var COLS = {
+      instances: [
+        { label: 'Info', w: '26%' }, { label: 'Port', w: '9%' }, { label: 'Status', w: '15%' },
+        { label: 'CPU', w: '8%' }, { label: 'Memory', w: '9%' }, { label: 'Last Access', w: '15%' },
+        { label: 'Action', w: '18%' }
+      ],
+      webs: [
+        { label: 'Name', w: '17%' }, { label: 'CMD', w: '33%' }, { label: 'Port', w: '17%' },
+        { label: 'Open', w: '10%' }, { label: 'Action', w: '23%' }
+      ]
+    };
+    function renderHead() {
+      var cols = COLS[_tab];
+      var cg = '', th = '';
+      cols.forEach(function(c) { cg += '<col style="width:' + c.w + '">'; th += '<th>' + esc(c.label) + '</th>'; });
+      document.getElementById('colgroup').innerHTML = cg;
+      document.getElementById('thead').innerHTML = '<tr>' + th + '</tr>';
+    }
+
+    // ── Status 四态（D2 口径） ──
+    function statusInfo(s) {
+      if (!s.alive) return { emoji: '⚫', text: T.stStopped, cls: 'dead' };
+      var h = _healthCache[s.port];
+      if (!h) return { emoji: '⏳', text: T.stChecking, cls: 'warn' };
+      if (h.status_code !== null && h.status_code !== undefined) {
+        if (h.status_code >= 400) return { emoji: '🟡', text: T.stAbnormal + ' ' + h.status_code, cls: 'warn' };
+        return { emoji: '🟢', text: T.stRunning, cls: 'alive' };
+      }
+      return { emoji: '🔴', text: T.stNoResponse, cls: 'dead' };
+    }
+
+    // ── 实例指令 / URL ──
+    function instanceCmd(s, withJson) {
+      var cmd = 'hs ' + (s.path || '') + ' -i ' + (s.index_page || 'index.html') + ' -p ' + s.port;
+      if (s.mode === 'daemon') cmd += ' -d';
+      if (withJson) cmd += ' --json';
+      return cmd;
+    }
+    function instanceUrl(s) {
+      var u = s.url || ('http://localhost:' + s.port);
+      if (s.index_page && s.index_page !== 'index.html') u += '/' + s.index_page;
+      return u;
+    }
+
+    // ── 渲染：实例表 ──
+    function renderInstances(servers) {
+      _rowsServers = servers;
+      var tbody = document.getElementById('tbody');
+      var empty = document.getElementById('emptyState');
+      document.getElementById('statTotal').textContent = servers.length;
+      document.getElementById('statFilteredPill').style.display = 'none';
+      if (!servers.length) {
+        tbody.innerHTML = '';
+        empty.style.display = '';
+        document.getElementById('emptyText').textContent = T.empty + ' · ' + T.emptyHint;
+        return;
+      }
+      empty.style.display = 'none';
+      var html = '';
+      servers.forEach(function(s) {
+        var st = statusInfo(s);
+        var cpu = (s.stats && s.stats.cpu) || '-';
+        var mem = (s.stats && s.stats.memory) || '-';
+        var idx = s.index_page || 'index.html';
+        var folder = s.path_display || s.path || '-';
+        var la = s.last_access_display || '-';
+        var url = instanceUrl(s);
+        html += '<tr>' +
+          '<td class="info-cell" onclick="showServerInfo(' + s.port + ')" title="' + esc(T.infoTip) + '">' +
+            '<div class="info-line">Index: ' + esc(idx) + '</div>' +
+            '<div class="info-line info-folder">Folder: ' + esc(folder) + '</div></td>' +
+          '<td class="port-cell"><a href="' + esc(url) + '" target="_blank" rel="noopener" title="' + esc(T.openTab) + '">' + s.port + ' ↗</a>' +
+            '<button class="copy-btn" onclick="copyURL(event, \'' + esc(url) + '\')" title="' + esc(T.copyUrl) + '">📋</button></td>' +
+          '<td class="status-cell" title="' + esc(st.text) + '"><span class="status-badge ' + st.cls + '">' + st.emoji + ' ' + esc(st.text) + '</span></td>' +
+          '<td class="stats-cell">' + esc(cpu) + '</td>' +
+          '<td class="stats-cell">' + esc(mem) + '</td>' +
+          '<td class="time-cell">' + esc(la) + '</td>' +
+          '<td class="action-cell">' +
+            '<button class="action-btn stop" onclick="confirmClose(' + s.port + ')">⏹ ' + esc(T.close) + '</button>' +
+            '<button class="icon-btn" onclick="restartServer(' + s.port + ')" title="' + esc(T.restart) + '">🔄</button>' +
+            '<button class="icon-btn" onclick="copyInstanceCmd(' + s.port + ')" title="' + esc(T.copyCmd) + '">📋</button>' +
+            '<button class="icon-btn" onclick="openWebFormFromInstance(' + s.port + ')" title="' + esc(T.saveWeb) + '">💾</button>' +
+          '</td></tr>';
+      });
+      tbody.innerHTML = html;
+    }
+
+    // ── 渲染：Web 注册表（Name 按名索引，搜索过滤后仍可定位） ──
+    function webByName(name) {
+      return _webServices.filter(function(x){ return x.name === name; })[0] || null;
+    }
+    function renderWebs(services) {
+      _rowsWebs = services;
+      var tbody = document.getElementById('tbody');
+      var empty = document.getElementById('emptyState');
+      document.getElementById('statTotal').textContent = services.length;
+      document.getElementById('statFilteredPill').style.display = 'none';
+      if (!services.length) {
+        tbody.innerHTML = '';
+        empty.style.display = '';
+        document.getElementById('emptyText').textContent = T.emptyWebs;
+        return;
+      }
+      empty.style.display = 'none';
+      var html = '';
+      services.forEach(function(s) {
+        var port = (s.use_port && s.port) ? s.port : null;
+        var url = s.url || (port ? ('http://127.0.0.1:' + port) : '');
+        var portCell = port
+          ? '<a href="' + esc(url) + '" target="_blank" rel="noopener" title="' + esc(T.openTab) + '">' + port + ' ↗</a>' +
+            '<button class="copy-btn" onclick="copyURL(event, \'' + esc(url) + '\')" title="' + esc(T.copyUrl) + '">📋</button>'
+          : '<span style="color:#484f58">—</span>';
+        html += '<tr>' +
+          '<td class="cmd-cell clickable" onclick="showWebInfo(\'' + esc(s.name) + '\')" title="' + esc(T.infoTipWeb) + '">' + esc(s.name) + '</td>' +
+          '<td class="cmd-cell" title="' + esc(s.cmd) + '">' + esc(s.cmd) + '</td>' +
+          '<td class="port-cell">' + portCell + '</td>' +
+          '<td class="stats-cell">' + esc(s.open || 'url') + '</td>' +
+          '<td class="action-cell">' +
+            '<button class="icon-btn" onclick="openWebFormEdit(\'' + esc(s.name) + '\')" title="' + esc(T.modalWebEdit) + '">✏️</button>' +
+            '<button class="icon-btn" onclick="confirmDeleteWeb(\'' + esc(s.name) + '\')" title="' + esc(T.del) + '">🗑️</button>' +
+          '</td></tr>';
+      });
+      tbody.innerHTML = html;
+    }
+
+    // ── Web 弹框：hs web show <name> --json 同键集 ──
+    function showWebInfo(name) {
+      var s = webByName(name);
+      if (!s) return;
+      var cmd = 'hs web show ' + s.name + ' --json';
+      var body = '<div class="modal-cmd">' + esc(cmd) + '</div>' +
+        '<pre>' + esc(JSON.stringify(s, null, 2)) + '</pre>';
+      openModal(T.modalWebInfoTitle, body, [
+        { label: T.copyCmd, onClick: function() { copyText(cmd, T.copied); } },
+        { label: T.ok, primary: true, onClick: closeModal }
+      ]);
+    }
+    function copyURL(ev, url) {
+      if (ev) ev.stopPropagation();
+      copyText(url, T.copied + ': ' + url);
+    }
+    function copyInstanceCmd(port) {
+      var s = _cachedServers.filter(function(x){ return x.port === port; })[0];
+      if (!s) return;
+      copyText(instanceCmd(s, true), T.copied + ': ' + instanceCmd(s, true));
+    }
+
+    // ── 搜索过滤（当前 tab） ──
+    function doSearch() {
+      var kw = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      if (_tab === 'webs') {
+        var list = _webServices;
+        if (kw) {
+          list = _webServices.filter(function(s) {
+            return (s.name || '').toLowerCase().indexOf(kw) >= 0 ||
+              (s.cmd || '').toLowerCase().indexOf(kw) >= 0 ||
+              ('' + (s.port || '')).indexOf(kw) >= 0;
+          });
+        }
+        renderWebs(list);
+      } else {
+        var list2 = _cachedServers.filter(function(s){ return s.alive; });
+        var total = list2.length;
+        if (kw) {
+          list2 = list2.filter(function(s) {
+            return ('' + s.port).indexOf(kw) >= 0 || (s.path || '').toLowerCase().indexOf(kw) >= 0;
+          });
+        }
+        renderInstances(list2);
+        if (kw) {
+          document.getElementById('statTotal').textContent = total;
+          document.getElementById('statFiltered').textContent = list2.length;
+          document.getElementById('statFilteredPill').style.display = '';
+        }
+      }
+    }
+
+    // ── CSV 导出 / 全屏 ──
+    function csvCell(v) {
+      var s = (v === null || v === undefined) ? '' : String(v);
+      if (/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }
+    function downloadCSV(filename, rows) {
+      var text = '\ufeff' + rows.map(function(r){ return r.map(csvCell).join(','); }).join('\n');
+      var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+    }
+    function exportCSV() {
+      if (_tab === 'webs') {
+        if (!_rowsWebs.length) { showToast(T.csvEmpty, 'error'); return; }
+        var rows = [['name','cmd','port','open','url']];
+        _rowsWebs.forEach(function(s) {
+          rows.push([s.name, s.cmd, (s.use_port && s.port) ? s.port : '', s.open || 'url',
+                     s.url || ((s.use_port && s.port) ? ('http://127.0.0.1:' + s.port) : '')]);
+        });
+        downloadCSV('hs-dashboard-webs.csv', rows);
+      } else {
+        if (!_rowsServers.length) { showToast(T.csvEmpty, 'error'); return; }
+        var rows2 = [['port','path','index_page','status','url','cpu','memory','last_access']];
+        _rowsServers.forEach(function(s) {
+          var st = statusInfo(s);
+          rows2.push([s.port, s.path || '', s.index_page || 'index.html', st.text, instanceUrl(s),
+                      (s.stats && s.stats.cpu) || '', (s.stats && s.stats.memory) || '',
+                      s.last_access_display || '']);
+        });
+        downloadCSV('hs-dashboard-instances.csv', rows2);
+      }
+      showToast(T.csvDone + _rowsServers.length + '/' + _rowsWebs.length, 'success');
+    }
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+
+    // ── table-desc / footer note 展开 ──
+    function toggleDesc() { document.getElementById('tableDesc').classList.toggle('expanded'); }
+    function toggleNote() { document.getElementById('wcNote').classList.toggle('expanded'); }
+
+    // ── 健康检查 / Info 弹框 ──
+    function pingServer(port) {
+      fetchAPI('/api/ping/' + port, 'GET', function(err, data) {
+        if (!err && data && data.success) {
+          _healthCache[port] = data;
+          if (_tab === 'instances') doSearch();
+        }
+      });
+    }
+    function showServerInfo(port) {
+      var s = _cachedServers.filter(function(x){ return x.port === port; })[0];
+      fetchAPI('/api/status/' + port, 'GET', function(err1, statusData) {
+        if (err1 || !statusData.success) { showToast(T.getFailed, 'error'); return; }
+        fetchAPI('/api/log/' + port, 'GET', function(err2, logData) {
+          var info = statusData.data || {};
+          var cmd = s ? instanceCmd(s, true) : ('hs -p ' + port + ' --json');
+          var log = (logData && logData.success) ? (logData.log || '') : '';
+          var body = '<div class="modal-cmd">' + esc(cmd) + '</div>' +
+            '<pre>' + esc(JSON.stringify(info, null, 2)) + '</pre>' +
+            '<details><summary style="cursor:pointer;font-size:12px;color:#8b949e;">' + esc(T.modalLogTitle) + '</summary>' +
+            '<pre>' + esc(log || '—') + '</pre></details>';
+          openModal(T.modalInfoTitle, body, [
+            { label: T.copyCmd, onClick: function() { copyText(cmd, T.copied); } },
+            { label: T.ok, primary: true, onClick: closeModal }
+          ]);
+        });
+      });
+    }
+
+    // ── Web 表单（新增 / 编辑 / 从实例保存） ──
+    function webFormHtml(pre, isEdit) {
+      var v = pre || {};
+      var opens = ['url', 'cmd', 'both', 'none'];
+      var opts = opens.map(function(o) {
+        return '<option value="' + o + '"' + ((v.open || 'url') === o ? ' selected' : '') + '>' + o + '</option>';
+      }).join('');
+      return '' +
+        '<div class="form-row"><label>' + esc(T.fName) + '</label>' +
+          '<input type="text" id="wf-name" value="' + esc(v.name || '') + '"></div>' +
+        '<div class="form-row"><label>' + esc(T.fCmd) + '</label>' +
+          '<input type="text" id="wf-cmd" value="' + esc(v.cmd || '') + '"></div>' +
+        '<div class="form-row"><label>' + esc(T.fUrl) + '</label>' +
+          '<input type="text" id="wf-url" value="' + esc(v.url || '') + '"></div>' +
+        '<div class="form-row"><label>' + esc(T.fOpen) + '</label>' +
+          '<select id="wf-open">' + opts + '</select></div>' +
+        '<div class="form-row"><label>' + esc(T.fDomain) + '</label>' +
+          '<span class="chk"><input type="checkbox" id="wf-use-domain"' + (v.use_domain ? ' checked' : '') + '> ' + esc(T.fDomain) + '</span>' +
+          '<span class="chk"><input type="checkbox" id="wf-use-port"' + (v.use_port ? ' checked' : '') + '> ' + esc(T.fPort) + '</span></div>' +
+        '<div class="form-row"><label>' + esc(T.fPortNum) + '</label>' +
+          '<input type="number" id="wf-port" value="' + (v.port ? esc(v.port) : '') + '"></div>' +
+        '<div class="form-hint">' + esc(T.hintCmd) + ' · ' + esc(T.hintDomain) + '</div>' +
+        (isEdit ? '<div class="form-hint">' + esc(T.hintRename) + '</div>' : '') +
+        (!isEdit ? '<div class="form-row"><label>' + esc(T.fForce) + '</label>' +
+          '<span class="chk"><input type="checkbox" id="wf-force"> ' + esc(T.hintForce) + '</span></div>' : '');
+    }
+    function openWebFormNew() {
+      var pre = {};
+      openModal(T.modalWebAdd, webFormHtml(pre, false), [
+        { label: T.cancel, onClick: closeModal },
+        { label: T.save, primary: true, onClick: function() { submitWebForm(pre, false); } }
+      ]);
+    }
+    function openWebFormEdit(name) {
+      var pre = webByName(name);
+      if (!pre) return;
+      openModal(T.modalWebEdit, webFormHtml(pre, true), [
+        { label: T.cancel, onClick: closeModal },
+        { label: T.save, primary: true, onClick: function() { submitWebForm(pre, true); } }
+      ]);
+    }
+    function openWebFormFromInstance(port) {
+      var s = _cachedServers.filter(function(x){ return x.port === port; })[0];
+      if (!s) return;
+      var name = (s.path || '').replace(/\/+$/, '').split('/').pop() || ('port-' + port);
+      var pre = {
+        name: name, cmd: instanceCmd(s, false), url: instanceUrl(s),
+        open: 'url', use_port: true, port: s.port, use_domain: false
+      };
+      openModal(T.modalSaveWeb, webFormHtml(pre, false), [
+        { label: T.cancel, onClick: closeModal },
+        { label: T.save, primary: true, onClick: function() { submitWebForm(pre, false); } }
+      ]);
+    }
+    function submitWebForm(pre, isEdit) {
+      var name = document.getElementById('wf-name').value.trim();
+      var payload = {
+        name: isEdit ? (pre.name || name) : name,
+        cmd: document.getElementById('wf-cmd').value.trim(),
+        url: document.getElementById('wf-url').value.trim(),
+        open: document.getElementById('wf-open').value,
+        use_domain: document.getElementById('wf-use-domain').checked,
+        use_port: document.getElementById('wf-use-port').checked,
+        port: document.getElementById('wf-port').value ? parseInt(document.getElementById('wf-port').value, 10) : null
+      };
+      if (isEdit && name && name !== pre.name) { payload.new_name = name; }
+      var url = '/api/web/update';
+      if (!isEdit) {
+        var forceEl = document.getElementById('wf-force');
+        payload.force = forceEl ? forceEl.checked : false;
+        url = '/api/web/add';
+        if (!payload.port) { payload.port = null; payload.use_port = payload.use_port && false; }
+      }
+      fetchAPI(url, 'POST', function(err, data) {
+        if (err || !data || !data.success) {
+          showToast(T.saveFailed + ': ' + ((data && data.error) || ''), 'error');
+          return;
+        }
+        closeModal();
+        showToast(isEdit ? T.webUpdated : T.webAdded, 'success');
+        loadWebs();
+      }, payload);
+    }
+    function confirmDeleteWeb(name) {
+      var s = webByName(name);
+      if (!s) return;
+      openModal(T.modalDeleteWeb, '<div class="modal-cmd">' + esc(s.name) + '</div>' +
+        '<div class="cmd-cell">' + esc(s.cmd) + '</div>', [
+        { label: T.cancel, onClick: closeModal },
+        { label: T.del, primary: true, onClick: function() {
+            fetchAPI('/api/web/remove', 'POST', function(err, data) {
+              if (err || !data || !data.success) { showToast(T.deleteFailed, 'error'); return; }
+              closeModal(); showToast(T.webRemoved, 'success'); loadWebs();
+            }, { name: s.name });
+          } }
+      ]);
+    }
+
+    // ── 关闭 / 重启 / 全关 ──
+    function confirmClose(port) {
+      var s = _cachedServers.filter(function(x){ return x.port === port; })[0];
+      var body = '<div class="modal-cmd">' + esc(port) + ' · ' + esc((s && s.path) || '') + '</div>' +
+        '<div>' + esc(T.killConfirm) + '</div>';
+      openModal(T.close, body, [
+        { label: T.cancel, onClick: closeModal },
+        { label: T.close, primary: true, onClick: function() { closeModal(); killServer(port); } }
+      ]);
+    }
+    function killServer(port) {
+      fetchAPI('/api/kill/' + port, 'POST', function(err, data) {
+        if (err || !data.success) { showToast(T.killFailed + ': ' + port, 'error'); return; }
+        showToast(T.killed + ': ' + port, 'success');
+        loadServers();
+      });
+    }
+    function restartServer(port) {
+      fetchAPI('/api/restart/' + port, 'POST', function(err, data) {
+        if (err || !data.success) { showToast(T.restartFailed, 'error'); return; }
+        showToast(T.restarted + ': ' + port, 'success');
+        loadServers();
+      });
+    }
+    function killAll() {
+      if (!confirm(T.killAllConfirm)) return;
+      var btn = document.getElementById('btn-kill-all');
+      btn.disabled = true;
+      fetchAPI('/api/kill-all', 'POST', function(err, data) {
+        btn.disabled = false;
+        if (err || !data.success) { showToast(T.killAll, 'error'); return; }
+        showToast(T.killAllDone, 'success');
+        loadServers();
+      });
+    }
+
+    // ── 数据加载（只加载当前 tab 的单张表） ──
+    function markGenerated() {
+      _lastGen = new Date();
+      renderGeneratedAgo();
+    }
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    function renderGeneratedAgo() {
+      var el = document.getElementById('wc-generated');
+      if (!_lastGen) { el.textContent = T.footerGen + '—'; return; }
+      var d = _lastGen;
+      var stamp = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+        pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+      var mins = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+      el.textContent = T.footerGen + stamp + '（' + mins + T.minuteAgo + '）';
+    }
+    function loadServers() {
+      fetchAPI('/api/servers', 'GET', function(err, data) {
+        if (err) { showToast(T.loadFailed, 'error'); return; }
+        _cachedServers = (data.data && data.data.servers) || [];
+        _cachedServers.forEach(function(s) { if (s.alive) pingServer(s.port); });
+        doSearch();
+        markGenerated();
+        resetCountdown();
+      });
+    }
+    function loadWebs() {
+      fetchAPI('/api/web/list', 'GET', function(err, data) {
+        if (err || !data || !data.success) { showToast(T.webLoadFailed, 'error'); return; }
+        _webServices = (data.data && data.data.services) || [];
+        doSearch();
+        markGenerated();
+        resetCountdown();
+      });
+    }
+    function refreshAll() {
+      resetCountdown();
+      if (_tab === 'webs') { loadWebs(); } else { loadServers(); }
+    }
+
+    // ── 初始化 ──
+    function loadInfo() {
+      fetchAPI('/api/info', 'GET', function(err, data) {
+        if (err || !data.success) return;
+        var dateStr = (data.release_date || '').replace(/-/g, '');
+        document.getElementById('wc-version').textContent =
+          'http-server.cli · ' + data.version + (dateStr ? ' (' + dateStr + ')' : '');
+      });
+    }
+    function init() {
+      var q = new URLSearchParams(location.search);
+      _tab = (q.get('tab') === 'webs') ? 'webs' : 'instances';
+      // 静态文案（T 块驱动）
+      document.getElementById('btn-refresh').textContent = T.refresh;
+      document.getElementById('btn-kill-all').textContent = T.killAll;
+      document.getElementById('btn-web-add').textContent = T.webAdd;
+      document.getElementById('exportBtn').title = T.exportTitle;
+      document.getElementById('fsBtn').title = T.fsTitle;
+      document.getElementById('tablink-instances').textContent = T.tabInstance;
+      document.getElementById('tablink-webs').textContent = T.tabWeb;
+      document.getElementById('sw-v1').textContent = T.v1Label;
+      document.getElementById('sw-v2').textContent = T.v2Label;
+      document.getElementById('search-input').placeholder = (_tab === 'webs') ? T.searchPlaceholderWeb : T.searchPlaceholder;
+      var desc = document.getElementById('tableDesc');
+      desc.textContent = T.descText;
+      desc.title = T.descText;
+      var note = document.getElementById('wcNote');
+      note.textContent = T.footerNote;
+      note.title = T.footerNote;
+      document.getElementById('btn-kill-all').style.display = _tab === 'instances' ? '' : 'none';
+      document.getElementById('btn-web-add').style.display = _tab === 'webs' ? '' : 'none';
+      syncLinks();
+      renderHead();
+      loadInfo();
+      refreshAll();
+    }
+    init();
+  </script>
+</body>
+</html>
