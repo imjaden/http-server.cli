@@ -1,5 +1,5 @@
 name: http-server.cli
-version: 1.7.3
+version: 1.8.0
 description: 基于 python3 -m http.server 的本地 HTTP 服务管理器。自动分配端口、追踪项目映射、管理服务生命周期、智能首页跳转、进程资源监控。
 date: 2026-06-23
 author: IRIS
@@ -1047,6 +1047,23 @@ specs:
             given: dashboard 未运行
             when: 执行 hs dashboard restart --port 8290
             then: 输出 "dashboard not running" 且不启动
+
+      - id: dash-06
+        name: 默认入口 v2.0（单表格页面）
+        description: 1.8.0 起 `/` 与 `/en` 返回 dashboard v2.0（单表格版式、`?tab=instances|webs` 外链页签）；v1.0 退到 `/v1`（`/v1/en`）保留；`/v2`、`/v2/en` 为别名；HTTP-SERVER-CL024
+        priority: MUST
+        scenarios:
+          - name: 默认入口
+            when: GET /
+            then: 返回 v2.0 页面（wc-footer 三行、Web｜Instance 外链页签）
+
+          - name: 英文入口
+            when: GET /en
+            then: 返回 v2.0 英文页面
+
+          - name: 旧版保留
+            when: GET /v1
+            then: 返回 v1.0 页面（双页签 hash 版）
 
   # ── MCP 集成 ──────────────────────────────────────
 
