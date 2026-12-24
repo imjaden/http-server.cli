@@ -78,3 +78,37 @@ div.wc-footer                 ← 恰好 3 行（见 D5）
 - 顺带修：zh 侧外链与语言链接带 `lang=zh`（否则 `Accept-Language: en` 的浏览器点中文链接仍落英文页，`_detect_lang()` 只认 `?lang=`）。
 - `spec.yaml` 增 `dash-06`（默认入口 v2.0 + 旧版保留 `/v1`）；`features.md` 5i 改写为默认入口口径，并修掉用例数漂移（`811` → 实测 `842`）。
 - 用例总数不变（842：改写既有 CL024 两条断言覆盖新路由，不新增函数）；`cl005-verify` 21/21（含 A12 四同步 ver=1.8.0）· `port-flag-verify` 31/31 · `port-residual-verify` 13/13。
+
+## 9. 为什么没直接用 html-gen table 模板（live 数据 vs 生成期静态模板）
+
+> 依据：只读核对 `~/CodeSpace/html-gen.cli`（模板 `templates/layout-table.html` 2212 行 / 116KB；生成器 `src/html_gen/html-gen.py`）。
+> 结论：**模板是「生成期数据烘进页面」的模型，dashboard 是「60s 轮询 + 交互调 `/api/*`」的模型，两者不兼容**；本仓自研薄壳对齐规范（D3）是当时唯一不破零依赖的正确形态。
+
+### 9.1 五条硬原因（带证据）
+
+1. **数据是编译期常量**：生成器只有一次字符串替换 `src/html_gen/html-gen.py:47`（`template.replace(f'<!--{key.upper()}-->', s)`），页面里落地为 `templates/layout-table.html:425-428` 的 `const COLUMNS/DATA/TABS/OPTIONS = <!--…-->`。闭包内 `const` 无第二个写入入口；模板全文无 `setData`/`reload`/`refresh`/`setInterval`（0 命中），唯一 `fetch` 在 `:1326` 是分栏预览读静态 `SKILL.md`，与表格数据无关。
+2. **没有刷新控制器**：首帧只跑一次 `render()`（`:636`），`aria-busy` 只在「骨架→真实行」切换一次（`:652`）。无轮询间隔、手动刷新、失败退避、`document.hidden` 暂停、`AbortController` 取消、ETag，也没有「数据生成时间（N 分钟前）」。
+3. **交互状态全部从快照派生，无刷新对账（reconcile）**：过滤/排序/分页/统计/CSV/分栏/选中都对闭包里的 `DATA`/`filtered` 现算（`applyFilters :562`、`updateStats :995`、`renderPager :1084`、`syncUrlState :1361`）。换数据只有整份重建，没有行主键、增量合并、以及「刷新后保留排序/筛选/页码/选中/分栏，删行优雅退出 split」的规则。
+4. **数据契约缺位**：列定义与行键在生成期一起烘进页面；而 dashboard 的行是**运行期/服务端聚合**出来的——`/api/servers` 行形状、Status 四态（逐端口 ping 聚合）、CPU/内存每轮在变、`Last Access`、`/api/web/list`。反向写回也是离线脚本（`scripts/backfill-table-json.py`，`features.md:26`），不是运行时双向。
+5. **部署形态 + 模板耦合**：模板产物是静态页（静态托管 / file://），没有「壳 + 运行时取数」概念；dashboard 是零依赖 Python 手写 HTTP server。模板还有一批 SPEC 页专用逻辑写死在内（`window.skillModal/skillSplit :1216-1302`、视频 pill `:825-860`、反馈按钮 `:1037-1075`、`window.showDemoAction :812`），接 dashboard 就会踩到。且 `tests/test_page_weight.py:23` 给模板的预算 43_000B（现 116KB），再内嵌轮询/对账引擎会直接撞测试。
+
+### 9.2 模板若要支持 live 数据，需要补的架构能力
+
+| 级别 | 能力 | 最小契约 |
+|:--|:--|:--|
+| P0 | ① 运行时数据槽 | `OPTIONS.dataSource = {url, method?, headers?, map?(json)→rows, intervalMs?, etag?}`；`DATA` 由 `const` 改 `var` + `loadData()` 异步填充，`<!--DATA-->` 退居「首帧种子/离线快照」；无 dataSource 时行为与现在完全一致（老页面零回归）；含数据源形状适配（数组 / `{items:[]}` / map） |
+| P0 | ② 刷新控制器 | 手动刷新 + `intervalMs` 定时 + `document.hidden` 暂停/回前台补拉 + 失败指数退避 + `AbortController` 取消 + 可选 `If-None-Match`；页脚/头部给「数据生成: YYYY-MM-DD HH:MM:SS（N 分钟前）」（规范 §3.6 口径，本轮由 S1 补齐） |
+| P0 | ③ 状态保持与对账 | `OPTIONS.rowKey`（缺省退化首列/行号）；按 key diff：保留排序/筛选/搜索/页码/选中/高亮/分栏/滚动；删行退出 split/modal、改行原地更新、新增行可高亮；`updateStats`/CSV/pager 基于新快照重算 |
+| P1 | ④ 四态与降级 | 加载（复用 `skel-row`）/ 空（`#emptyState`）/ 错误（banner + 重试 + 「上次成功时间/可能过期」）/ 部分失败（行级 badge 不整表报错） |
+| P1 | ⑤ 声明式写动作 | actions 现为生成期 JS 字符串（`renderActions :788`）→ 动作描述符 `{label, method, url, body, confirm, onSuccess:'reload'}` + 按钮 pending/disabled + 失败 toast（+可选乐观更新与回滚） |
+| P1 | ⑥ 列渲染器可插拔 | 抽内建 renderer（pill / 四态 badge / 链接+复制 / JSON 弹层），列定义 `{key, type, render?}`；SPEC 页专属分支改 `OPTIONS.features.*` 开关 |
+| P2 | ⑦ 数据契约校验 | 行键唯一性断言、列缺失降级、live 字段统一走 `escapeHtml`/`linkSafe` 白名单 |
+| P2 | ⑧ 生成模式扩展 | `html-gen table --data-url <url> [--interval 60]` 产出「壳（不含 DATA）+ dataSource」；模板体积预算对「带 dataSource 壳」单独给数 |
+| P2 | ⑨ 部署/安全 | 静态托管同源/CORS；file:// 打开时降级到种子快照并提示 |
+| P2 | ⑩ 测试基建 | 复用 `tests/test_url_state.py` 的 Selenium 场景，加假 API 换数据：「对账/错误态/暂停恢复/在飞取消」 |
+
+### 9.3 迁移路径与现状
+
+- 现状：dashboard v2（本件）走「自研薄壳 + 对齐规范类名/区块序 + JS 自渲染 `/api/*`」；规范 v1.0 已按本仓首例落地的反馈补了 S1–S3（live 时间戳口径 / B 型外链页签 / `wc-nav` 可选）。
+- 若 html-gen 补完 P0 三项，理论可把 v2 的壳换成 html-gen 产物（数据槽指 `/api/servers` + `intervalMs: 60000`）；按现状（2,212 行模板 + SPEC 专用分支 + 无 dataSource）直接接入不成立。
+- 评估件已出转交：`cache/forwarded/202612241740-from-http-server.cli-to-html-gen.cli-table-live-data-architecture.md`（手工转交，未派会话）。
