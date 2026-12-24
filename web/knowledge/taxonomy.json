@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updated": "2026-12-21",
+  "updated": "2026-12-24",
   "note": "单源映射：source → group/section/order。新增/归档文档只改本文件，不手改生成物。group 取值必须是下方 groups[].key。title = 目录短名（显示宽 ≤24 列、汉字 ≤8），页面显示用；page_title 可给正文页全长标题。",
   "groups": [
     {
@@ -61,6 +61,15 @@
       "section_icon": "🏗",
       "order": 60,
       "title": "外壳自愈设计"
+    },
+    {
+      "source": "documents/http-server-cl024-dashboard-v2-single-table-design-v1.0.md",
+      "group": "overview",
+      "section": "面板",
+      "section_icon": "🖥️",
+      "order": 70,
+      "title": "单表格页面",
+      "page_title": "HS Dashboard v2.0 单表格页面设计 · live 数据与 html-gen table 模板取舍"
     }
   ]
 }

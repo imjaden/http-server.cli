@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta name="generator" content="html-gen v3.17+tpl43938333">
+<meta name="generator" content="html-gen v3.17+tpl8c69a1b2">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HS 仓库知识库</title>
@@ -249,6 +249,28 @@ pre code { background: none; padding: 0; }
 ::-webkit-scrollbar-thumb { background: #2a2a3e; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #3a3a5e; }
 
+/* ── Skeleton / Loading（B4：首屏骨架 + 加载态，四模板共用） ──
+   .skel = 占位条（静态写在模板体里，JS 首帧用真实内容整体替换）
+   .is-loading = 容器仍在加载态（配 aria-busy="true" 使用）
+   粒度：.skel-w-25/40/60/80 控制相对宽度；.skel-stack 内相邻条自动留 6px 间距 */
+.skel {
+  display: block; height: 10px; border-radius: var(--radius-sm);
+  background-color: var(--border-strong);
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.07) 50%, transparent 100%);
+  background-size: 200% 100%; background-repeat: no-repeat;
+  animation: skel-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes skel-shimmer { 0% { background-position: -100% 0; } 100% { background-position: 200% 0; } }
+.skel-w-25 { width: 25%; }
+.skel-w-40 { width: 40%; }
+.skel-w-60 { width: 60%; }
+.skel-w-80 { width: 80%; }
+.skel-stack > .skel + .skel { margin-top: 6px; }
+.skel-pill { display: inline-block; width: 72px; height: 18px; border-radius: var(--radius-full); margin-right: 8px; }
+.skel-text { display: block; margin-top: 8px; font-size: 0.75rem; color: var(--text-muted); }
+.is-loading { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
 </style>
 <style>
 /* ── Layout ── */
@@ -304,6 +326,9 @@ pre code { background: none; padding: 0; }
 .kw-item.active { background: rgba(79,70,229,0.08); color: var(--cobalt-400); border-left-color: var(--cobalt-600); }
 .kw-item .kw-item-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kw-item .kw-item-badge { font-size: 0.62rem; padding: 1px 6px; border-radius: 8px; font-weight: 600; letter-spacing: 0.02em; flex-shrink: 0; }
+
+/* ── B2: 侧栏首屏骨架容器（渲染后 JS 移除 kw-skel / is-loading 类） ── */
+.kw-skel { padding: 14px 16px; flex: 1; overflow: hidden; }
 
 /* ── Sidebar Footer ── */
 .kw-sidebar-footer { padding: 8px 12px; border-top: 1px solid #2a2a3e; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
@@ -528,9 +553,17 @@ pre code { background: none; padding: 0; }
         <div class="sidebar-title" title="回到知识库根页">📚 HS 仓库知识库</div>
         <button class="kw-copy-path" id="kwCopyPathBtn" title="复制页面路径">⧉</button>
       </div>
-      <div class="sub">documents + skills-governance · 6 篇 / 1 组</div>
+      <div class="sub">documents + skills-governance · 7 篇 / 1 组</div>
     </div>
-    <div id="kwSectionsContainer"></div>
+    <div id="kwSectionsContainer" class="kw-skel is-loading" aria-busy="true">
+      <!-- B2 首屏骨架：renderSidebar() 首帧整体替换 innerHTML -->
+      <div class="skel-stack">
+        <span class="skel skel-w-80"></span>
+        <span class="skel skel-w-60"></span>
+        <span class="skel skel-w-40"></span>
+      </div>
+      <span class="skel-text">加载中…</span>
+    </div>
     <div class="kw-sidebar-footer">
       <button class="sb-btn" id="kwSearchBtn" onclick="toggleKwSpot()" title="搜索（⌘/Ctrl+K · Ctrl+F）">🔍</button>
       <span style="flex:1"></span>
@@ -539,7 +572,7 @@ pre code { background: none; padding: 0; }
   </aside>
 
   <div class="kw-main">
-    <div class="kw-tab-bar" id="kwTabBar"></div>
+    <div class="kw-tab-bar" id="kwTabBar" aria-busy="true"><span class="skel skel-pill"></span><span class="skel skel-pill"></span><span class="skel skel-pill"></span></div>
     <div class="kw-content">
       <div class="kw-welcome active" id="welcomePanel">
         <div class="w-title">📚 HS 仓库知识库</div>
@@ -572,7 +605,7 @@ pre code { background: none; padding: 0; }
 <script>
 (function() {
   const GROUPS = [{"key": "overview", "label": "总览与设计", "icon": "📌"}];  // [{key, label, icon}]
-  const ITEMS  = [{"title": "项目说明", "group": "overview", "section": "总览", "desc": "Verify:", "section_icon": "📌", "width": "xwide", "url": "pages/readme.html"}, {"title": "中文说明", "group": "overview", "section": "总览", "desc": "验证：", "section_icon": "📌", "width": "xwide", "url": "pages/readme-zh.html"}, {"title": "功能清单", "group": "overview", "section": "总览", "desc": "零依赖 Python HTTP 服务 CLI。一键启动本地静态文件服务，忘记端口。", "section_icon": "📌", "width": "xwide", "url": "pages/features.html"}, {"title": "协作边界", "group": "overview", "section": "协作约定", "desc": "http-server（CLI hs，PyPI http-server-cli）：本地静态预览 + 服务注册与页面入口（hs web）。站点 https://http-server.cli.jaden.tech", "section_icon": "🤝", "width": "xwide", "url": "pages/agents.html"}, {"title": "架构总纲", "group": "overview", "section": "架构", "desc": "项目: http-server-cli", "section_icon": "🏗", "width": "xwide", "url": "pages/hs-cli-design.html"}, {"title": "外壳自愈设计", "group": "overview", "section": "架构", "desc": "来源：script-miner 缺陷转交件", "section_icon": "🏗", "width": "xwide", "url": "pages/http-server-cl019-daemon-shell-selfheal-design.html"}];   // [{title, group, section?, badge?, url?, desc?, page_title?}]  page_title = 侧栏 tooltip 全名（缺省用 title）
+  const ITEMS  = [{"title": "项目说明", "group": "overview", "section": "总览", "desc": "Verify:", "section_icon": "📌", "width": "xwide", "url": "pages/readme.html"}, {"title": "中文说明", "group": "overview", "section": "总览", "desc": "验证：", "section_icon": "📌", "width": "xwide", "url": "pages/readme-zh.html"}, {"title": "功能清单", "group": "overview", "section": "总览", "desc": "零依赖 Python HTTP 服务 CLI。一键启动本地静态文件服务，忘记端口。", "section_icon": "📌", "width": "xwide", "url": "pages/features.html"}, {"title": "协作边界", "group": "overview", "section": "协作约定", "desc": "http-server（CLI hs，PyPI http-server-cli）：本地静态预览 + 服务注册与页面入口（hs web）。站点 https://http-server.cli.jaden.tech", "section_icon": "🤝", "width": "xwide", "url": "pages/agents.html"}, {"title": "架构总纲", "group": "overview", "section": "架构", "desc": "项目: http-server-cli", "section_icon": "🏗", "width": "xwide", "url": "pages/hs-cli-design.html"}, {"title": "外壳自愈设计", "group": "overview", "section": "架构", "desc": "来源：script-miner 缺陷转交件", "section_icon": "🏗", "width": "xwide", "url": "pages/http-server-cl019-daemon-shell-selfheal-design.html"}, {"title": "单表格页面", "group": "overview", "section": "面板", "desc": "依据：hermes-manager/documents/solutions/single-table-page-structure-spec-v1.0-20261221.md", "section_icon": "🖥️", "width": "xwide", "url": "pages/http-server-cl024-dashboard-v2-single-table-design.html"}];   // [{title, group, section?, badge?, url?, desc?, page_title?}]  page_title = 侧栏 tooltip 全名（缺省用 title）
 
   let activeGroup = GROUPS.length > 0 ? GROUPS[0].key : '';
   let activeItem = null;
@@ -734,6 +767,7 @@ pre code { background: none; padding: 0; }
         (g.icon ? '<span class="kw-tab-icon">' + g.icon + '</span>' : '<span class="kw-tab-icon" style="color:' + c + '">●</span>') +
         g.label + '</div>';
     }).join('');
+    bar.setAttribute('aria-busy', 'false');   // B2: 静态骨架 tab → 真实页签
     renderSidebar();
   }
 
@@ -796,6 +830,8 @@ pre code { background: none; padding: 0; }
       }
     });
     container.innerHTML = html || '<div style="padding:20px;text-align:center;color:#6b7280;font-size:0.78rem;">暂无内容</div>';
+    container.classList.remove('kw-skel', 'is-loading');   // B2: 首屏骨架 → 真实列表
+    container.setAttribute('aria-busy', 'false');
   }
 
   // ── Select section (click section title) ──

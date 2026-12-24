@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- hm-docs-src-sha256: 21b51de04a770a735f6db9ebd4c33b9ba394e10b041057ed0ea20bf762d0b3da -->
+<!-- hm-docs-src-sha256: 7174b62dee190d54332076f33d551f24b55f0d34d59420c0ca13f2ee250efccc -->
 <html lang="zh-CN">
 <head>
 <meta name="generator" content="html-gen v3.17+tpl149e036c">
@@ -249,6 +249,28 @@ pre code { background: none; padding: 0; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #2a2a3e; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #3a3a5e; }
+
+/* ── Skeleton / Loading（B4：首屏骨架 + 加载态，四模板共用） ──
+   .skel = 占位条（静态写在模板体里，JS 首帧用真实内容整体替换）
+   .is-loading = 容器仍在加载态（配 aria-busy="true" 使用）
+   粒度：.skel-w-25/40/60/80 控制相对宽度；.skel-stack 内相邻条自动留 6px 间距 */
+.skel {
+  display: block; height: 10px; border-radius: var(--radius-sm);
+  background-color: var(--border-strong);
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.07) 50%, transparent 100%);
+  background-size: 200% 100%; background-repeat: no-repeat;
+  animation: skel-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes skel-shimmer { 0% { background-position: -100% 0; } 100% { background-position: 200% 0; } }
+.skel-w-25 { width: 25%; }
+.skel-w-40 { width: 40%; }
+.skel-w-60 { width: 60%; }
+.skel-w-80 { width: 80%; }
+.skel-stack > .skel + .skel { margin-top: 6px; }
+.skel-pill { display: inline-block; width: 72px; height: 18px; border-radius: var(--radius-full); margin-right: 8px; }
+.skel-text { display: block; margin-top: 8px; font-size: 0.75rem; color: var(--text-muted); }
+.is-loading { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 
 </style>
 <style>
@@ -515,7 +537,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
   <div class="doc-main" id="docMain">
     <div class="doc-header">
       <h1>功能清单</h1>
-      <div class="meta">字数: 3,850 · 阅读约 13 分钟<span class="meta-path"> · 路径: <code>features.md</code></span></div>
+      <div class="meta">字数: 3,994 · 阅读约 13 分钟<span class="meta-path"> · 路径: <code>features.md</code></span></div>
     </div>
     <div class="doc-body" id="docBody"><blockquote><div class="bq-line">零依赖 Python HTTP 服务 CLI。一键启动本地静态文件服务，忘记端口。</div><div class="bq-line">文件命名: 固定为 <code>features.md</code>，小写，无版本号。</div><div class="bq-line">适用: 风格 B 文件（无版本号，持续更新），存放在项目根目录。</div><div class="bq-line">功能契约事实源: <code>http-server.cli.spec.yaml</code>（OpenSpec 格式，review 审计依据）。</div></blockquote>
 <h2 id="cli-命令">CLI 命令</h2>
@@ -630,7 +652,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 <li>工具栏 — 60s 倒计时自动刷新 / 刷新按钮 / 按页签切换按钮（Instances: 刷新+全部关闭；Webs: 刷新+新增）✅</li>
 <li>双页签 — <code>Instances(N)</code>（运行实例）/ <code>Webs(N)</code>（<code>hs web</code> 注册表增删改查）✅ — <code>documents/http-server-cl020-dashboard-tabs-design-v1.0.md</code></li>
 </ul>
-<p>5a. Instances 表 7 列 — Info（<code>Index:</code> / <code>Folder:</code> 两行，点击弹框看该实例 JSON）| Port（<code>{port} ↗📋</code>）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（<code>MM/DD HH:MM:SS</code>）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅ 5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 <code>hs web</code> 注册 ✅ 5c. <code>hs dashboard --url [--json]</code> — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅ 5d. <code>＜title＞</code> 三段 <code>HS Dashboard · v{major.minor} · {YYYYMMDD}</code>（版本 <code>__version__</code> + 日期 <code>__release_date__</code>，服务端替换 <code>{{TITLE}}</code>）；页头 h1 只显示简名 <code>HS Dashboard</code> ✅ 5d2. 弹框回车 = 点主按钮（Web 编辑/新增/存为 Web 的 INPUT 上 Enter 即保存；输入法组词态与 SELECT 不触发）✅ — <code>documents/http-server-cl023-dashboard-enter-h1-design-v1.0.md</code> 5e. 页签记忆 — URL hash <code>#instances</code> / <code>#webs</code>（刷新保留、可书签；语言切换链接带同一 hash）✅ 5f. Web 表 5 列 <code>Name / CMD / Port / Open / Action</code> — Port <code>{port} ↗📋</code>（链到 <code>s.url</code>，空则 <code>http://127.0.0.1:{port}</code>）；Name 点击弹框看该注册 JSON（<code>hs web show ＜名＞ --json</code> 同键集）；编辑可改 name ✅ — <code>documents/http-server-cl022-dashboard-ux-design-v1.0.md</code> 5g. <code>hs web update ＜name＞ --rename ＜new＞</code> — 改名与其它字段同一次落盘（保留 created_at；重名/非法 exit 2；API <code>new_name</code> 冲突 409）✅ 5h. registry 请求期新鲜读取 — <code>/api/status|ping|log|kill|kill-all|restart</code> 每请求新建 Registry/ServerManager（修 dashboard 启动后新注册实例恒 🔴 无响应 + Close 404 的缺陷）✅</p>
+<p>5a. Instances 表 7 列 — Info（<code>Index:</code> / <code>Folder:</code> 两行，点击弹框看该实例 JSON）| Port（<code>{port} ↗📋</code>）| Status（🟢/🟡/🔴/⚫ 四态，单行截断）| CPU | Memory | Last Access（<code>MM/DD HH:MM:SS</code>）| Action（⏹ 关闭 🔄 📋 💾 存为 Web）✅ 5b. 存为 Web 实例 — 从实例行预填 name/cmd/url/port 提交为 <code>hs web</code> 注册 ✅ 5c. <code>hs dashboard --url [--json]</code> — 确保面板在跑并输出地址（tool-nav 指令型菜单项契约）✅ 5d. <code>＜title＞</code> 三段 <code>HS Dashboard · v{major.minor} · {YYYYMMDD}</code>（版本 <code>__version__</code> + 日期 <code>__release_date__</code>，服务端替换 <code>{{TITLE}}</code>）；页头 h1 只显示简名 <code>HS Dashboard</code> ✅ 5d2. 弹框回车 = 点主按钮（Web 编辑/新增/存为 Web 的 INPUT 上 Enter 即保存；输入法组词态与 SELECT 不触发）✅ — <code>documents/http-server-cl023-dashboard-enter-h1-design-v1.0.md</code> 5e. 页签记忆 — URL hash <code>#instances</code> / <code>#webs</code>（刷新保留、可书签；语言切换链接带同一 hash）✅ 5f. Web 表 5 列 <code>Name / CMD / Port / Open / Action</code> — Port <code>{port} ↗📋</code>（链到 <code>s.url</code>，空则 <code>http://127.0.0.1:{port}</code>）；Name 点击弹框看该注册 JSON（<code>hs web show ＜名＞ --json</code> 同键集）；编辑可改 name ✅ — <code>documents/http-server-cl022-dashboard-ux-design-v1.0.md</code> 5g. <code>hs web update ＜name＞ --rename ＜new＞</code> — 改名与其它字段同一次落盘（保留 created_at；重名/非法 exit 2；API <code>new_name</code> 冲突 409）✅ 5h. registry 请求期新鲜读取 — <code>/api/status|ping|log|kill|kill-all|restart</code> 每请求新建 Registry/ServerManager（修 dashboard 启动后新注册实例恒 🔴 无响应 + Close 404 的缺陷）✅ 5i. dashboard v2.0 单表格页面（<strong>1.8.0 起默认入口</strong>）— <code>/</code>｜<code>/en</code> 默认 v2.0（<code>?tab=instances|webs</code> 外链页签；<code>/v2</code>、<code>/v2/en</code> 为别名；zh 链接带 <code>lang=zh</code>）；v1.0 退到 <code>/v1</code>｜<code>/v1/en</code> 保留；六区块照单表格页面结构规范 v1.0；header 内 <code>Web｜Instance</code> 外链切页签（一页一张表）；table-desc 1 行可展开；footer 恰 3 行（数据生成+分钟前 / 数据源 note / 版本行 + <code>v1.0↔v2.0</code> 切换）；取 行数 pill/搜索/CSV 导出/全屏/空态，不做 分栏/列可见性/拖拽/选择/分页/Cmd+F/排序 ✅ — <code>documents/http-server-cl024-dashboard-v2-single-table-design-v1.0.md</code></p>
 <ul>
 <li>健康检查探活 — <code>/api/ping/＜port＞</code> 驱动 Status 四态（健康列已并入 Status）✅</li>
 <li>搜索过滤框 — 实例 &gt;10 时自动显示，实时按端口/路径关键字过滤 ✅</li>
@@ -664,7 +686,7 @@ body:not(.show-toolbar) .github-corner, body:not(.show-toolbar) .github-corner-h
 </ul>
 <h2 id="测试">测试</h2>
 <ul>
-<li>24 个测试模块，811 个测试用例（811 passed）✅ — <code>documents/test-design-spec-v1.2-20260702.md</code></li>
+<li>24 个测试模块，842 个测试用例（842 passed）✅ — <code>documents/test-design-spec-v1.2-20260702.md</code></li>
 <li><code>conftest.py</code> — autouse 数据隔离 + monkeypatch 路径注入 ✅</li>
 <li>集成测试模式 — mock <code>_COMMANDS</code> / <code>ensure_storage</code>，set <code>sys.argv</code>，catch <code>SystemExit</code> ✅</li>
 </ul>

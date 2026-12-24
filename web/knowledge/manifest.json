@@ -4,41 +4,48 @@
     "kind": "doc",
     "md_sha256": "cdf6e9d2939be37930c68f9f96edc12051ee4af604c6c24b18cd129a6485a4a8",
     "page": "pages/readme.html",
-    "page_sha256": "f9f1be34ac9223fca4313ff46a8434223bc85d708be96bb677db079d063022eb"
+    "page_sha256": "20b45bfb6e3f76e9d9d20e8719d85ae9cbd34ae9d17113e2aaff82a1b473dca9"
   },
   "README.zh.md": {
     "slug": "readme-zh",
     "kind": "doc",
     "md_sha256": "de150f114fc6298a2edad1b977b25eeadd37edc322b7d64ab3601757e2e8b7c9",
     "page": "pages/readme-zh.html",
-    "page_sha256": "e4acb9d4e39a1b95342b0be1bdcd713299195bfdd0be484dc7f35da6cd178397"
+    "page_sha256": "569bcb3b7a0124d77190725d54fe3e031921f4927208f981b2f4228268934f72"
   },
   "features.md": {
     "slug": "features",
     "kind": "doc",
-    "md_sha256": "21b51de04a770a735f6db9ebd4c33b9ba394e10b041057ed0ea20bf762d0b3da",
+    "md_sha256": "7174b62dee190d54332076f33d551f24b55f0d34d59420c0ca13f2ee250efccc",
     "page": "pages/features.html",
-    "page_sha256": "ad2f080817be2ef7bd49750c61eb4dbdff7fe591d5086fadf3dd64ed741ecfa9"
+    "page_sha256": "773ccb75152b551cbe5cc5db025757171bbefd1352b4ccfb848132de840a9793"
   },
   "AGENTS.md": {
     "slug": "agents",
     "kind": "doc",
-    "md_sha256": "8dcdd5ed568c70ced5647fc9ea7e9952138bca7beac27b51fa190c7b7445d0b8",
+    "md_sha256": "3ccf8b03c4586c832aaf5628c92df4e737c8355497310e99c868b34588c56ec1",
     "page": "pages/agents.html",
-    "page_sha256": "cdcdccede2abf92376d5efd7fbf46839f4f4b449bb9419185b8d4086cf9e9128"
+    "page_sha256": "2b598639ff27f173385dae6564c0208c95ddc589b4742a5f816eae6271aa9007"
   },
   "documents/hs-cli-design-v1.0-20260624.md": {
     "slug": "hs-cli-design",
     "kind": "doc",
     "md_sha256": "d7345577d82d14dc6bde349ef1c167d84494a096c25c82e19aae6b1437f970ba",
     "page": "pages/hs-cli-design.html",
-    "page_sha256": "44dc11e0bfeb5c018c315cce6e213237de4d28b13bf59dd2ced0877768c6236f"
+    "page_sha256": "1a9ac1a8c2335b62da0b631ffdf11ba7b63d87691160253c2cfd1e99c38dfc1c"
   },
   "documents/http-server-cl019-daemon-shell-selfheal-design-v1.0-20261212.md": {
     "slug": "http-server-cl019-daemon-shell-selfheal-design",
     "kind": "doc",
     "md_sha256": "351c85eb7cc0f02c30764e0cf66ef546a7dedb843f14b7c103d091b3bdcd1745",
     "page": "pages/http-server-cl019-daemon-shell-selfheal-design.html",
-    "page_sha256": "59890cc58327693189462e555db76de69a872876b89de648076bbcfa0fa63470"
+    "page_sha256": "5b133b0bd5e419e304607e75ca9a6be577f619555ae69d17bafea1148850bbb3"
+  },
+  "documents/http-server-cl024-dashboard-v2-single-table-design-v1.0.md": {
+    "slug": "http-server-cl024-dashboard-v2-single-table-design",
+    "kind": "doc",
+    "md_sha256": "f8c099d56fa7920432af152b8c970d8b6b891809fbbe7e7b255e7b58e62cdc0f",
+    "page": "pages/http-server-cl024-dashboard-v2-single-table-design.html",
+    "page_sha256": "66cecf80aa5435fae21e653994ab4612a8b85e7f4f5589090dfddf29c6e65ff8"
   }
 }
