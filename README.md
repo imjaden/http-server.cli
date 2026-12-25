@@ -141,7 +141,7 @@ hs kill-all                 # Kill all
 | `hs list --short` | `port:path` format |
 | `hs list --json` | JSON output |
 | `hs search <keyword> [--json]` | Search by port or path |
-| `hs status <port\|path> [--json]` | Single server status (CPU/memory/log) |
+| `hs status <port\|path\|name> [--json]` | Single server status (CPU/memory/log); `name` = web registration; aliases `state` / `show` / `info` |
 
 ### Kill
 

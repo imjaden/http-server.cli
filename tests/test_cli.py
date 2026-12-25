@@ -650,6 +650,24 @@ class TestBookmarkCLI:
         call_arg = mgr.status.call_args[1]['arg']
         assert call_arg == str(tmp_path)
 
+    def test_web_name_precedence_over_bookmark(self, tmp_path, capsys):
+        """CL025：同名时 web 注册名优先于书签名（优先级 digit > web 名 > bookmark > 路径）"""
+        from http_server_cli.cli import _bookmark_add, _cmd_status
+        from http_server_cli.services import ServiceStore
+        from unittest.mock import MagicMock
+        _bookmark_add(['myapp', str(tmp_path)])
+        ServiceStore().add('myapp', cmd='hs /x -i index.html -p 8095 -d',
+                           url='http://127.0.0.1:8095/index.html',
+                           use_port=True, port=8095)
+        capsys.readouterr()
+
+        mgr = MagicMock()
+        _cmd_status(mgr, ['myapp'])
+        kwargs = mgr.status.call_args[1]
+        assert kwargs['arg'] == '8095'            # 走 web 注册端口，不是书签路径
+        assert kwargs['queried_name'] == 'myapp'
+        capsys.readouterr()
+
     def test_bookmark_update_index(self, tmp_path, capsys):
         """hs bookmark update myapp -i new.html"""
         from http_server_cli.cli import _bookmark_add, _bookmark_update, _bookmark_show

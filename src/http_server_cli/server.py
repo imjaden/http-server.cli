@@ -862,8 +862,14 @@ class ServerManager:
 
     # ── status ─────────────────────────────────────────
 
-    def status(self, arg: Optional[str] = None, json: bool = False) -> None:
-        """查询单个服务状态"""
+    def status(self, arg: Optional[str] = None, json: bool = False,
+               queried_name: Optional[str] = None,
+               web_service: Optional[dict] = None) -> None:
+        """查询单个服务状态
+
+        queried_name: 按 web 注册名查询时用户输入的名字（决定主名，CL025）
+        web_service:  命中的 web 注册条目（服务未起时打印注册信息，CL025）
+        """
         if not arg:
             self.list(json=json)
             return
@@ -876,6 +882,10 @@ class ServerManager:
             if not entry:
                 from http_server_cli.utils import get_pid_by_lsof
                 pids = get_pid_by_lsof(port)
+                if web_service is not None:
+                    # 按 web 名命中注册表但运行态无记录（服务未起）⇒ 注册信息 + ❌ not running
+                    self._status_registered_only(web_service, port, pids, json=json)
+                    return
                 if json:
                     info = get_process_info(max(pids)) if pids else None
                     data = {
@@ -918,6 +928,12 @@ class ServerManager:
         record_status = 'live' if live else 'stale-record'
         ep = entry.get('domain', domain)
 
+        # CL025：按端口反查 web 注册名；按名查询时用户输入的名是主名
+        names = self._web_names_for_port(port)
+        if queried_name:
+            names = [queried_name] + [n for n in names if n != queried_name]
+        primary_name = names[0] if names else None
+
         # A3：本记录 pid 已死但端口仍被占 ⇒ 找出真实占用者具名，消除「❌ stopped + Port: in use」误导
         occupants = []
         if port_active and not alive:
@@ -929,6 +945,8 @@ class ServerManager:
             stats = get_process_stats(pid)
             data = {
                 'found': True,
+                'name': primary_name,
+                'names': names,
                 'url': f"http://{ep}:{port}",
                 'port': port,
                 'path': entry['path'],
@@ -953,6 +971,8 @@ class ServerManager:
         else:
             print_msg(f'http://{ep}:{port}  ❌ stopped', '🔍')
 
+        if names:
+            print(f'  Name:  {", ".join(names)}')
         print(f'  Path:  {format_path(entry["path"])}')
         print(f'  PID:   {pid}')
         print(f'  Process: {"alive" if alive else "exited"}')
@@ -967,6 +987,45 @@ class ServerManager:
         mode = '🖥 daemon' if entry.get('daemon', False) else ('⌨ foreground' if entry.get('foreground', False) else 'normal')
         print(f'  Mode:  {mode}')
         print(f'  Started:  {entry.get("started_at", "-")}')
+
+    # ── status 辅助（CL025） ─────────────────────────────
+
+    @staticmethod
+    def _web_names_for_port(port: int) -> list:
+        """按端口反查 web 注册名（port 字段或 url 端口 == port）；注册文件损坏时返回空表。"""
+        from http_server_cli.services import (
+            ServiceStore, DataCorruptionError, names_for_port,
+        )
+        try:
+            return names_for_port(ServiceStore().list_all(), port)
+        except DataCorruptionError:
+            return []
+
+    def _status_registered_only(self, service: dict, port: int, pids: list,
+                                json: bool = False) -> None:
+        """web 注册命中但 runtime registry 无记录：打印注册信息 + ❌ not running（CL025）。"""
+        name = service.get('name')
+        url = service.get('url') or f'http://{self.config.domain}:{port}'
+        if json:
+            json_output(True, 'status', data={
+                'found': False, 'registered': True, 'not_running': True,
+                'name': name, 'names': [name],
+                'port': port,
+                'url': service.get('url'),
+                'cmd': service.get('cmd'),
+                'occupied': bool(pids), 'pids': pids,
+            })
+            return
+        print_msg(f'{url}  ❌ not running', '🔍')
+        print(f'  Name:  {name}')
+        print(f'  Port:  {port}')
+        if service.get('url'):
+            print(f'  Url:   {service["url"]}')
+        if service.get('cmd'):
+            print(f'  Cmd:   {service["cmd"]}')
+        if pids:
+            eprint(f'Port {port} is in use (PID: {max(pids)}) but not managed by this tool', '⚠️')
+        print('  Status:  registered (not started)')
 
     # ── prune（A4：显式清理沉积记录） ───────────────────
 

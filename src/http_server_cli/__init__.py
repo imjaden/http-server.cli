@@ -22,8 +22,8 @@ Dependency
 - 本地开发需要快速启动 HTTP 服务时
 - 需要管理多个 HTTP 服务时
 
-Version: 1.8.0(2026-12-22)
+Version: 1.9.0(2026-12-25)
 """
 
-__version__ = '1.8.0'
-__release_date__ = '2026-12-22'
+__version__ = '1.9.0'
+__release_date__ = '2026-12-25'

@@ -1,5 +1,5 @@
 name: http-server.cli
-version: 1.8.0
+version: 1.9.0
 description: 基于 python3 -m http.server 的本地 HTTP 服务管理器。自动分配端口、追踪项目映射、管理服务生命周期、智能首页跳转、进程资源监控。
 date: 2026-06-23
 author: IRIS
@@ -106,7 +106,7 @@ specs:
 
       - id: lifecycle-03
         name: 查询状态
-        description: status 命令应查询指定端口或路径的服务状态
+        description: status 命令应查询指定端口、路径或 web 注册名对应的服务状态（HTTP-SERVER-CL025）
         priority: MUST
         scenarios:
           - name: 按端口查询已注册服务
@@ -122,6 +122,37 @@ specs:
           - name: 无参数时等同于 list
             when: 执行 hs status
             then: 输出与 list 相同的服务列表
+
+          - name: 按 web 注册名查询（CL025）
+            given: web 注册 daily-tracker 绑定端口 8083，且 8083 在 registry 中存活
+            when: 执行 hs status daily-tracker
+            then:
+              - 输出与 hs status 8083 逐字节一致
+              - 名称解析优先级 digit 端口 > web 名 > bookmark 名 > 路径
+
+          - name: 输出带 web 名（CL025）
+            when: 执行 hs status 8083 --json
+            then:
+              - data.name 为主名（按名查询时为用户输入的名），data.names 为同端口全部注册名
+              - 人读输出多一行 Name:；无任何 web 注册时 name=null / names=[] 且不打 Name 行
+
+          - name: 按名命中但服务未起（CL025）
+            given: web 注册条目有固定端口，但 runtime registry 无该端口记录
+            when: 执行 hs status <name>
+            then:
+              - 打印注册信息（Name / Port / Url / Cmd）+ ❌ not running
+              - 不回 No matching service found
+
+          - name: 动态端口条目不猜端口（CL025）
+            given: web 注册条目 use_port=false 且 url 无端口
+            when: 执行 hs status <name>
+            then: 提示该 web 条目无固定端口并指路 hs list
+
+          - name: 命令别名 state / show / info（CL025）
+            when: 执行 hs state|show|info <arg>
+            then:
+              - 行为与 hs status <arg> 完全一致
+              - --json 信封 command 仍为 status
 
       - id: lifecycle-04
         name: 关闭服务

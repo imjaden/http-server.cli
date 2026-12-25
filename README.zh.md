@@ -141,7 +141,7 @@ hs kill-all                 # 一键全关
 | `hs list --short` | `端口:路径` 格式 |
 | `hs list --json` | JSON 输出 |
 | `hs search <keyword> [--json]` | 按端口或路径搜索 |
-| `hs status <port|path> [--json]` | 单个服务状态（CPU/内存/日志） |
+| `hs status <port|path|name> [--json]` | 单个服务状态（CPU/内存/日志）；`name` 为 web 注册名；别名 `state` / `show` / `info` |
 
 ### 关闭
 

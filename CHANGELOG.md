@@ -4,6 +4,18 @@
 
 _（待发版：随手追加，不冻结。发版时把本节条目剪到新版本节，并把新节标 `Released:`。）_
 
+## 1.9.0 (2026-12-25)
+
+Released: Unreleased
+
+### Added
+- **`hs status` 认 web 注册名，输出里带上服务名，并接受 `state` / `show` / `info` 三个别名**（HTTP-SERVER-CL025）— 之前 `hs status daily-tracker` 回 `ℹ️ No matching service found`（`status` 只认端口或路径，按名字找只在 bookmark 里找），想知道「我注册的那个 web 服务现在跑没跑、在哪个端口」只能先 `hs web list` 再回头看端口：
+  - **按 web 名查**：`hs status <web名>` 与 `hs status <端口>` 输出逐字节一致（名称解析优先级 **端口 > web 注册名 > 书签名 > 路径**）；没有固定端口的条目（`use_port=false` 且 url 里也没端口）明确提示「no fixed port」并指路 `hs list`，**不猜端口**。
+  - **注册了但没起**：按名命中注册、运行态却查不到记录时，打印注册信息（Name / Port / Url / Cmd）+ `❌ not running`，不再回「No matching service found」。
+  - **输出带名字**：人读输出多一行 `Name:`（同端口多条注册用 `, ` 连接，按名查询时用户输入的名排在首位）；`--json` 的 `data` 追加 `name`（主名，无则 `null`）与 `names`（全量数组，无则 `[]`），既有键不变。
+  - **别名**：`hs state` / `hs show` / `hs info` 等价于 `hs status`（别名表映射，不新增命令函数；`--json` 信封 `command` 仍是 `status`）；`hs help` 补 `(别名 state/show/info)` 与「注册条目详情看 `hs web show <name>`，`hs show` 是运行态查询」一句消歧。
+  - `hs web help` 的 `show <name>` 行同步注明同名歧义。测试 842 → 853（新增 11 例）。
+
 ## 1.8.0 (2026-12-22)
 
 Released: PyPI 1.8.0 · tag v1.8.0 · CI https://github.com/imjaden/http-server.cli/actions/runs/51024698405

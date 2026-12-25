@@ -14,7 +14,7 @@
 2. `hs .` — 快捷启动当前目录（等价 `hs start .`）✅
 3. `hs <name>` — 书签名称启动（自动解析为 `hs start <path>`）✅
 4. `hs list [--port|--path|--short] [--json]` — 列出运行中服务 ✅
-5. `hs status <port|path> [--json]` — 查询单服务状态 ✅
+5. `hs status <port|path|name> [--json]` — 查询单服务状态（`name` 为 web 注册名；服务未起时打印注册信息 + ❌ not running；别名 `state`/`show`/`info`；`--json` 含 `data.name`/`data.names`）✅ — HTTP-SERVER-CL025
 6. `hs kill <port|path|name> [--json]` — 关闭服务 ✅
 7. `hs kill-all [--json]` — 一键关闭所有 ✅
 8. `hs history [--json]` — 历史启动记录（含 `cmd` 启动命令行 / 来源；旧记录读取补空串）✅ — HTTP-SERVER-CL021
@@ -161,7 +161,7 @@
 
 ## 测试
 
-1. 24 个测试模块，842 个测试用例（842 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
+1. 24 个测试模块，853 个测试用例（853 passed）✅ — `documents/test-design-spec-v1.2-20260702.md`
 2. `conftest.py` — autouse 数据隔离 + monkeypatch 路径注入 ✅
 3. 集成测试模式 — mock `_COMMANDS` / `ensure_storage`，set `sys.argv`，catch `SystemExit` ✅
 

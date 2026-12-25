@@ -41,7 +41,7 @@ hs /path/*.html          通配符解析最近修改的 HTML
 
 ```bash
 hs list [--port|--path|--short] [--json]   列出运行中服务
-hs status <port|path> [--json]             查询单服务状态
+hs status <port|path|name> [--json]        查询单服务状态（name=web 注册名；别名 state/show/info）
 hs kill <port|path|name> [--json]          关闭服务
 hs kill-all [--json]                       一键关闭所有
 hs history [--json]                        历史启动记录

@@ -152,8 +152,9 @@ _HELP = """============================================================
   list
             列出运行中服务（端口/路径/PID/CPU/内存）
             --port 仅端口清单 / --path 仅路径清单 / --short "端口:路径"
-  status <port|path>
-            查询指定服务状态
+  status <port|path|name>
+            查询指定服务状态（别名 state / show / info）
+            name = web 注册名；服务未起时打印注册信息 + ❌ not running
   ⚠️ kill <port|path>
             关闭单个服务（按端口或路径匹配）
   ⚠️ kill-all
@@ -201,6 +202,7 @@ _HELP = """============================================================
             更新注册（--url '' / --no-domain / --no-port 清除）
   web list|show <name>|remove <name>
             列出 / 查看 / 删除注册
+            注册条目详情看 hs web show <name>，hs show 是运行态查询
   web <name> [--no-probe]
             执行：已运行→直接访问（幂等）；未运行→执行启动命令
   web help
@@ -320,6 +322,10 @@ def _handle_set(args):
 # ── 命令分派 ──────────────────────────────────────────
 
 _COMMANDS = {}
+
+# 命令别名表（HTTP-SERVER-CL025）：薄别名映射到既有命令，不新增函数、不动 _COMMANDS 键数。
+# 于 main() 套用；JSON 信封的 command 仍是目标命令名（status）。
+_CMD_ALIASES = {'state': 'status', 'show': 'status', 'info': 'status'}
 
 def _register(func):
     """装饰器：注册命令处理函数"""
@@ -576,13 +582,60 @@ def _cmd_status(manager, args):
     parser.add_argument('arg', nargs='?', default=None)
     parsed, _ = _parse_known_args(parser, args, mutating=False)
     arg = parsed.arg
-    # bookmark 名称解析：非 digit → 查 bookmark
+    web_svc = None
+    queried_name = None
+    # 名称解析优先级（CL025）：digit 端口 > web 注册名 > bookmark 名 > 路径
     if arg and not arg.isdigit():
-        from http_server_cli.bookmark import BookmarkStore
-        bm = BookmarkStore().get(arg)
-        if bm:
-            arg = bm['path']
-    manager.status(arg=arg, json=parsed.json)
+        web_svc = _lookup_web_service(arg)
+        if web_svc is not None:
+            from http_server_cli.services import extract_port
+            port = extract_port(web_svc)
+            if port is None:
+                # 动态端口条目：不猜端口，让用户去 `hs list` 看实盘
+                _status_dynamic_port(arg, web_svc, json=parsed.json)
+                return
+            queried_name = arg
+            arg = str(port)
+        else:
+            from http_server_cli.bookmark import BookmarkStore
+            bm = BookmarkStore().get(arg)
+            if bm:
+                arg = bm['path']
+    manager.status(arg=arg, json=parsed.json,
+                   queried_name=queried_name, web_service=web_svc)
+
+
+def _lookup_web_service(name):
+    """按注册名查 web 条目；注册文件损坏时按「未命中」处理（回落 bookmark / 路径）。"""
+    from http_server_cli.services import ServiceStore, DataCorruptionError
+    try:
+        return ServiceStore().get(name)
+    except DataCorruptionError:
+        return None
+
+
+def _status_dynamic_port(name, service, json=False):
+    """动态端口 web 条目的 status 答复：不猜端口，指路 `hs list`。"""
+    from http_server_cli.utils import json_output
+    if json:
+        json_output(True, 'status', data={
+            'found': False, 'dynamic_port': True,
+            'name': name, 'names': [name],
+            'registered': _web_service_payload(service),
+        })
+        return
+    print_msg(f"Web service '{name}' has no fixed port — run `hs list` to see the live port", 'ℹ️')
+
+
+def _web_service_payload(service):
+    """web 注册条目的可展示子集（name / url / port / cmd）。"""
+    from http_server_cli.services import extract_port
+    return {
+        'name': service.get('name'),
+        'url': service.get('url'),
+        'port': extract_port(service),
+        'cmd': service.get('cmd'),
+    }
 
 @_register
 def _cmd_kill(manager, args):
@@ -1621,7 +1674,7 @@ def _web_help():
     print('  list [--json|--plain] [--sort-by name|cmd+url]')
     print('            列出所有注册（风险条目带 ⚠️ 标记；重复/近名组给一行汇总，--json 带 duplicates）')
     print('  show <name> [--json]')
-    print('            查看注册详情')
+    print('            查看注册详情（注意：hs show / hs state / hs info 是运行态查询，非本命令）')
     print('  remove <name> [--json]')
     print('            删除注册')
     print('  <name> [--no-probe]')
@@ -2335,6 +2388,9 @@ def main():
     # 命令名规范化：连字符转下划线（仅对已知命令生效，不影响路径参数）
     if cmd and cmd.replace('-', '_') in _COMMANDS:
         cmd = cmd.replace('-', '_')
+    # 别名表（HTTP-SERVER-CL025）：state / show / info ≡ status；信封 command 仍是 status
+    if cmd in _CMD_ALIASES:
+        cmd = _CMD_ALIASES[cmd]
     if cmd in ('_h', '__help') or '-h' in unknown or '--help' in unknown:
         cmd = 'help'
     elif cmd in ('_v', '__version') or '-v' in unknown or '--version' in unknown:

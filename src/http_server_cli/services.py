@@ -87,6 +87,27 @@ def duplicates_report(services: list) -> list:
     return sorted(out, key=lambda x: x['key'])
 
 
+def extract_port(service: dict) -> Optional[int]:
+    """注册条目的固定端口：`port` 字段优先，其次 url 里的端口；都没有 → None（动态端口）。
+
+    CL025：`hs status <web名>` 按此解析端口；动态端口条目（use_port=false 且 url 无端口）返回 None，
+    调用方不得猜测端口。
+    """
+    p = service.get('port')
+    if isinstance(p, int) and not isinstance(p, bool):
+        return p
+    url = service.get('url') or ''
+    m = re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*://[^/?#:]+:(\d{1,5})', url)
+    if m:
+        return int(m.group(1))
+    return None
+
+
+def names_for_port(services: list, port: int) -> list:
+    """按端口反查 web 注册名（port 字段或 url 端口 == port），保持传入顺序（CL025）。"""
+    return [s.get('name') for s in services if extract_port(s) == port]
+
+
 def infer_url_from_cmd(cmd: str, domain: str = 'localhost') -> Optional[str]:
     """从 cmd 的 `-p/--port <N>` 推断 URL（仅作提示，不写入；CL014 R3）。"""
     m = _PORT_IN_CMD_RE.search(cmd or '')

@@ -348,3 +348,169 @@ class TestPruneCli:
     def test_prune_registered_as_command(self):
         from http_server_cli.cli import _COMMANDS
         assert 'prune' in _COMMANDS
+
+
+# ── CL025：hs status <web名> / 输出带 web name / state·show·info 别名 ──
+
+WEB_PORT = 8083
+WEB_PATH = '/tmp/daily-tracker'
+
+
+def _seed_web(name='daily-tracker', port=WEB_PORT, url=None,
+              cmd='hs /tmp/daily-tracker -i index.html -p 8083 -d'):
+    """在沙箱 services.json 里注册一条 web 服务（conftest 已隔离 SERVICES_PATH）。"""
+    from http_server_cli.services import ServiceStore
+    store = ServiceStore()
+    store.add(name, cmd=cmd, url=url, use_port=(port is not None), port=port)
+    return store.get(name)
+
+
+class TestStatusWebName:
+    """CL025 期望 1：hs status <web-name> ≡ hs status <port>。"""
+
+    def _live(self, monkeypatch):
+        mgr = ServerManager()
+        mgr.registry.add(port=WEB_PORT, path=WEB_PATH, pid=LIVE_PID)
+        _seed_web()
+        _patch_alive(monkeypatch, {LIVE_PID})
+        _patch_port_in_use(monkeypatch, True)
+        return mgr
+
+    def test_by_name_equals_by_port(self, monkeypatch, capsys):
+        """按 web 名查询与按端口查询输出一致（含 Name 行）。"""
+        from http_server_cli.cli import _cmd_status
+        mgr = self._live(monkeypatch)
+        _cmd_status(mgr, ['daily-tracker'])
+        by_name = capsys.readouterr().out
+        _cmd_status(mgr, [str(WEB_PORT)])
+        by_port = capsys.readouterr().out
+        assert by_name == by_port
+        assert '✅ running' in by_name
+        assert 'Name:  daily-tracker' in by_name
+
+    def test_json_name_and_names_by_name_query(self, monkeypatch, capsys):
+        """--json：data.name / data.names 含 web name；按名与按端口一致。"""
+        from http_server_cli.cli import _cmd_status
+        mgr = self._live(monkeypatch)
+        _cmd_status(mgr, ['daily-tracker', '--json'])
+        data_name = json.loads(capsys.readouterr().out)['data']
+        _cmd_status(mgr, [str(WEB_PORT), '--json'])
+        data_port = json.loads(capsys.readouterr().out)['data']
+        assert data_name['name'] == 'daily-tracker'
+        assert data_name['names'] == ['daily-tracker']
+        assert data_port['name'] == 'daily-tracker'
+        assert data_port['names'] == ['daily-tracker']
+
+    def test_two_names_same_port_query_name_is_primary(self, monkeypatch, capsys):
+        """同端口多条注册：按名查询时用户输入的名是主名，其余进 names。"""
+        from http_server_cli.cli import _cmd_status
+        mgr = self._live(monkeypatch)
+        _seed_web(name='dt-alias')
+        _cmd_status(mgr, ['dt-alias', '--json'])
+        data = json.loads(capsys.readouterr().out)['data']
+        assert data['name'] == 'dt-alias'
+        assert data['names'] == ['dt-alias', 'daily-tracker']
+
+    def test_unknown_name_still_not_found(self, monkeypatch, capsys):
+        """不存在的名字仍 No matching service found（不被误判）。"""
+        from http_server_cli.cli import _cmd_status
+        mgr = ServerManager()
+        _seed_web()
+        _cmd_status(mgr, ['no-such-service'])
+        out = capsys.readouterr().out
+        assert 'No matching service found' in out
+
+    def test_registered_but_not_running_prints_registration(self, monkeypatch, capsys):
+        """按名命中注册但运行态无记录 ⇒ 注册信息 + ❌ not running，而非 No matching。"""
+        from http_server_cli.cli import _cmd_status
+        _seed_web(name='html-gen', port=8095, url='http://127.0.0.1:8095/index.html',
+                  cmd='hs /tmp/html-gen -i index.html -o')
+        monkeypatch.setattr('http_server_cli.utils.get_pid_by_lsof', lambda p: [])
+        mgr = ServerManager()
+        _cmd_status(mgr, ['html-gen'])
+        out = capsys.readouterr().out
+        assert '❌ not running' in out
+        assert 'Name:  html-gen' in out
+        assert 'Port:  8095' in out
+        assert 'Cmd:' in out and 'hs /tmp/html-gen' in out
+        assert 'No matching service found' not in out
+
+    def test_not_running_json_envelope(self, monkeypatch, capsys):
+        from http_server_cli.cli import _cmd_status
+        _seed_web(name='html-gen', port=8095, url='http://127.0.0.1:8095/index.html')
+        monkeypatch.setattr('http_server_cli.utils.get_pid_by_lsof', lambda p: [])
+        mgr = ServerManager()
+        _cmd_status(mgr, ['html-gen', '--json'])
+        result = json.loads(capsys.readouterr().out)
+        assert result['command'] == 'status'
+        assert result['data']['name'] == 'html-gen'
+        assert result['data']['names'] == ['html-gen']
+        assert result['data']['not_running'] is True
+        assert result['data']['port'] == 8095
+
+    def test_dynamic_port_does_not_guess(self, monkeypatch, capsys):
+        """动态端口条目（无 port、url 无端口）⇒ 提示不猜端口，指路 hs list。"""
+        from http_server_cli.cli import _cmd_status
+        _seed_web(name='huawei-address', port=None, url=None,
+                  cmd='hs /tmp/script-miner --json --open')
+        mgr = ServerManager()
+        _cmd_status(mgr, ['huawei-address'])
+        out = capsys.readouterr().out
+        assert 'no fixed port' in out
+        assert 'hs list' in out
+        assert 'No matching service found' not in out
+
+    def test_port_without_web_registration_has_no_name(self, monkeypatch, capsys):
+        """端口无任何 web 注册：不打 Name 行，JSON name=null / names=[]。"""
+        from http_server_cli.cli import _cmd_status
+        mgr = ServerManager()
+        mgr.registry.add(port=9099, path='/tmp/plain', pid=LIVE_PID)
+        _patch_alive(monkeypatch, {LIVE_PID})
+        _patch_port_in_use(monkeypatch, True)
+        _cmd_status(mgr, ['9099'])
+        out = capsys.readouterr().out
+        assert 'Name:' not in out
+        _cmd_status(mgr, ['9099', '--json'])
+        data = json.loads(capsys.readouterr().out)['data']
+        assert data['name'] is None
+        assert data['names'] == []
+
+
+class TestStatusCommandAliases:
+    """CL025 期望 3：state / show / info 别名表，command 仍 status。"""
+
+    def _live(self, monkeypatch):
+        mgr = ServerManager()
+        mgr.registry.add(port=WEB_PORT, path=WEB_PATH, pid=LIVE_PID)
+        _seed_web()
+        _patch_alive(monkeypatch, {LIVE_PID})
+        _patch_port_in_use(monkeypatch, True)
+        return mgr
+
+    def test_alias_table_shape(self):
+        from http_server_cli.cli import _CMD_ALIASES, _COMMANDS
+        assert _CMD_ALIASES == {'state': 'status', 'show': 'status', 'info': 'status'}
+        assert set(_CMD_ALIASES.values()) == {'status'}
+        for alias in _CMD_ALIASES:
+            assert alias not in _COMMANDS      # 别名走表，不新增命令
+
+    def test_aliases_match_status_output(self, monkeypatch, capsys):
+        """三个别名与 status 逐字节同；--json 信封 command 仍为 status。"""
+        import sys
+        from http_server_cli import cli
+        self._live(monkeypatch)
+
+        def run(argv):
+            monkeypatch.setattr(sys, 'argv', argv)
+            cli.main()
+            return capsys.readouterr().out
+
+        base = run(['hs', 'status', 'daily-tracker'])
+        for alias in ('state', 'show', 'info'):
+            assert run(['hs', alias, 'daily-tracker']) == base
+
+        monkeypatch.setattr(sys, 'argv', ['hs', 'state', str(WEB_PORT), '--json'])
+        cli.main()
+        result = json.loads(capsys.readouterr().out)
+        assert result['command'] == 'status'
+        assert result['data']['name'] == 'daily-tracker'
